@@ -237,7 +237,7 @@ def generate_spreadsheet_for_campaign(campaign: Campaign, round_number: Optional
     regions = get_region_from_district(districts)
 
     current_index = 2
-    for index, region in enumerate(regions):
+    for region in regions:
         region_districts = districts.filter(parent=region)
         if region.id in alt_regions_list:
             imported_sheet = import_alt_worksheet(region, spreadsheet, alt_regions, alt_sheets, alt_names)

@@ -96,7 +96,7 @@ def get_max_rounds_count(rounds: Any) -> int:
             max (int): the max length for all rounds(in each month)
     """
     rounds_list = []
-    for key, round in rounds.items():
+    for round in rounds.values():
         rounds_list.append(len(round))
     return max(rounds_list)
 

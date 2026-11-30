@@ -49,12 +49,12 @@ def handle_ona_request_with_key(request, key, country_id=None):
         "7days": {"ok": defaultdict(lambda: 0), "failure": defaultdict(lambda: 0)},
         "alltime": {"ok": defaultdict(lambda: 0), "failure": defaultdict(lambda: 0)},
     }
-    for config in config.content:
+    for c in config.content:
         cid = int(country_id) if (country_id and country_id.isdigit()) else None
-        if country_id is not None and config.get("country_id", None) != cid:
+        if country_id is not None and c.get("country_id", None) != cid:
             continue
 
-        country = OrgUnit.objects.get(id=config["country_id"])
+        country = OrgUnit.objects.get(id=c["country_id"])
 
         facilities = (
             OrgUnit.objects.hierarchy(country)
@@ -78,10 +78,10 @@ def handle_ona_request_with_key(request, key, country_id=None):
         prefer_cache = last_campaign_date and (last_campaign_date + timedelta(days=5)) < timezone.now().date()
         try:
             forms = get_url_content(
-                url=config["url"],
-                login=config["login"],
-                password=config["password"],
-                minutes=config.get("minutes", 60),
+                url=c["url"],
+                login=c["login"],
+                password=c["password"],
+                minutes=c.get("minutes", 60),
                 prefer_cache=prefer_cache,
             )
         except HTTPError:
@@ -91,7 +91,7 @@ def handle_ona_request_with_key(request, key, country_id=None):
 
             if email_config and email_config.content:
                 emails = email_config.content
-                send_vaccines_notification_email(config["login"], emails)
+                send_vaccines_notification_email(c["login"], emails)
             continue
         logger.info(f"vaccines  {country.name}  forms: {len(forms)}")
 

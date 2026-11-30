@@ -1968,7 +1968,7 @@ class NotificationImport(ModelWithFile):
         try:
             df = pd.read_excel(file, keep_default_na=False)
         except Exception as err:
-            raise ValueError(f"Invalid Excel file {file}.")
+            raise ValueError(f"Invalid Excel file {file}.") from err
 
         # Normalize xlsx header's names.
         df.rename(columns=lambda name: name.upper().strip().replace(" ", "_"), inplace=True)
@@ -2005,7 +2005,7 @@ class NotificationImport(ModelWithFile):
             )
         )
 
-        for idx, row in df.iterrows():
+        for _idx, row in df.iterrows():
             # Remove columns not in expected column names.
             row_data_as_dict = {
                 k: v for k, v in row.to_dict().items() if k in list(self.EXPECTED_XLSX_COL_NAMES.keys())
