@@ -3,6 +3,7 @@ import React, {
     ReactNode,
     useCallback,
     useEffect,
+    useMemo,
     useState,
 } from 'react';
 import Box from '@mui/material/Box/Box';
@@ -18,7 +19,7 @@ import { OrgUnit } from '../../../../../../../hat/assets/js/apps/Iaso/domains/or
 import MESSAGES from '../../../constants/messages';
 
 import { CampaignFormValues, Scope, Vaccine } from '../../../constants/types';
-import { PolioVaccine } from '../../../constants/virus';
+import { PolioVaccine, vaccinesForScopePicker } from '../../../constants/virus';
 import { useIsPolioCampaign } from '../hooks/useIsPolioCampaignCheck';
 import { DistrictScopeTable } from './Scopes/DistrictScopeTable';
 import { MapScope } from './Scopes/MapScope';
@@ -58,25 +59,31 @@ export const ScopeInput: FunctionComponent<Props> = ({
     availableVaccines,
     searchInputWithMargin = true,
 }) => {
+    const { value: scopes = [] } = field;
+    const pickableVaccines = useMemo(
+        () =>
+            vaccinesForScopePicker(
+                availableVaccines,
+                scopes.map(scope => scope.vaccine),
+            ),
+        [availableVaccines, scopes],
+    );
     const [selectRegion, setSelectRegion] = useState(false);
     const [selectedVaccine, setSelectedVaccine] = useState<Vaccine>(
-        (availableVaccines?.[0]?.value as Vaccine) ?? 'nOPV2',
+        (pickableVaccines?.[0]?.value as Vaccine) ?? 'nOPV2',
     );
     useEffect(() => {
         if (
-            availableVaccines &&
-            availableVaccines.length > 0 &&
-            !availableVaccines.some(
-                vaccine => vaccine.value === selectedVaccine,
-            )
+            pickableVaccines &&
+            pickableVaccines.length > 0 &&
+            !pickableVaccines.some(vaccine => vaccine.value === selectedVaccine)
         ) {
-            setSelectedVaccine(availableVaccines[0].value as Vaccine);
+            setSelectedVaccine(pickableVaccines[0].value as Vaccine);
         }
-    }, [availableVaccines, selectedVaccine]);
+    }, [pickableVaccines, selectedVaccine]);
     const isPolio = useIsPolioCampaign(campaign);
     const [, , helpers] = useField(field.name);
     const { formatMessage } = useSafeIntl();
-    const { value: scopes = [] } = field;
     const { setValue: setScopes } = helpers;
 
     const isFetching = isFetchingDistricts || isFetchingRegions;
@@ -249,7 +256,7 @@ export const ScopeInput: FunctionComponent<Props> = ({
                         selectedVaccine={selectedVaccine}
                         setSelectedVaccine={setSelectedVaccine}
                         isPolio={isPolio}
-                        availableVaccines={availableVaccines}
+                        availableVaccines={pickableVaccines}
                     />
                     <FormGroup>
                         <FormControlLabel
