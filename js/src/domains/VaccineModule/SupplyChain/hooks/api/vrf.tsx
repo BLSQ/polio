@@ -57,11 +57,16 @@ const defaults = {
     page: 1,
 };
 
+const SUPPLY_CHAIN_VACCINE_ALIASES: Record<string, string> = { fIPV: 'IPV' };
+
+const normalizeForSupplyChain = (vaccine: string): string =>
+    SUPPLY_CHAIN_VACCINE_ALIASES[vaccine] ?? vaccine;
+
 const roundUsesVaccine = (roundVaccines: string[], vaccine: string): boolean =>
     roundVaccines.some(scopeVaccine =>
         scopeVaccine
             .split('&')
-            .map(token => token.trim())
+            .map(token => normalizeForSupplyChain(token.trim()))
             .includes(vaccine),
     );
 const getVrfList = (
@@ -189,16 +194,28 @@ export const useCampaignDropDowns = ({
                 value: c.obr_name,
             }));
         const vaccines = selectedCampaign?.single_vaccines
-            ? selectedCampaign.single_vaccines.split(',').map(vaccineName => ({
-                  label: vaccineName.trim(),
-                  value: vaccineName.trim(),
+            ? [
+                  ...new Set(
+                      selectedCampaign.single_vaccines
+                          .split(',')
+                          .map(vaccineName =>
+                              normalizeForSupplyChain(vaccineName.trim()),
+                          )
+                          .filter(Boolean),
+                  ),
+              ].map(vaccineName => ({
+                  label: vaccineName,
+                  value: vaccineName,
               }))
             : singleVaccinesList;
 
         const rounds = vaccine
             ? (selectedCampaign?.rounds ?? [])
                   .filter(round =>
-                      round.vaccine_names_extended.includes(vaccine),
+                      roundUsesVaccine(
+                          round.vaccine_names_extended.split(','),
+                          vaccine,
+                      ),
                   )
                   .filter(
                       round =>
