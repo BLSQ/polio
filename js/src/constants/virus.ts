@@ -176,4 +176,22 @@ export const availableVaccinesForVirus = (
     );
 };
 
+export const vaccinesForScopePicker = (
+    allowedVaccines: PolioVaccine[] | undefined,
+    scopeVaccines: (Vaccine | undefined)[],
+): PolioVaccine[] | undefined => {
+    if (!allowedVaccines) {
+        return undefined;
+    }
+    const allowedValues = new Set(
+        allowedVaccines.map(vaccine => vaccine.value),
+    );
+    const storedVaccines = polioVaccines.filter(
+        vaccine =>
+            !allowedValues.has(vaccine.value) &&
+            scopeVaccines.includes(vaccine.value as Vaccine),
+    );
+    return [...allowedVaccines, ...storedVaccines];
+};
+
 export { polioVaccines, polioViruses, useMapLegend };
