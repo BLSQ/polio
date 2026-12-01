@@ -29,12 +29,15 @@ class PerformanceThresholdQuerySet(QuerySet):
         if user.is_authenticated:
             return self.filter(account=user.iaso_profile.account)
 
-        if app_id is not None:  # leaving the possibility to pass app_id if page needs to be embedded
-            try:
-                project = Project.objects.get_for_user_and_app_id(user, app_id)
-                return self.filter(account=project.account)
-            except Project.DoesNotExist:
-                return self.none()
+        if app_id is None:
+            return self.none()
+
+        # leaving the possibility to pass app_id if page needs to be embedded
+        try:
+            project = Project.objects.get_for_user_and_app_id(user, app_id)
+            return self.filter(account=project.account)
+        except Project.DoesNotExist:
+            return self.none()
 
 
 class PerformanceThresholds(SoftDeletableModel):

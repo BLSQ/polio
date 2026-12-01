@@ -69,6 +69,7 @@ class LqasAfroViewset(ModelViewSet):
                     and list(campaign.find_rounds_with_date(reference, round_number_to_find))[1].ended_at
                     <= reference_date
                 ]
+        return None
 
     # constructs the slug for the required datastore, eg lqas_29702. It follows the naming convention adopted in OpenHExa pipeline
     def get_datastores(self):
