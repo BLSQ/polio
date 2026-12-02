@@ -33,6 +33,7 @@ class OrgUnitSerializer(serializers.ModelSerializer):
         if countries is not None and len(countries) > 0:
             country = countries[0]
             return OrgUnitSerializer(instance=country, hidden_fields=["country_parent", "root"]).data
+        return None
 
     def get_root(self, instance: OrgUnit):
         root = instance.root()

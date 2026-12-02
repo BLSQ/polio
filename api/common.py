@@ -84,6 +84,7 @@ def find_campaign_on_day(campaigns, day, response_id=None):
             end_date = end_date + timedelta(days=+10)
         if start_date <= day < end_date:
             return c
+    return None
 
 
 def convert_dicts_to_table(list_of_dicts):
