@@ -157,15 +157,18 @@ class BudgetStepFile(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    def get_absolute_url(self):
-        return reverse("BudgetStep-files", kwargs={"pk": self.step_id, "file_pk": self.id})
-
     class Meta:
         verbose_name = "Budget Step File"
         verbose_name_plural = "Budget Step Files"
 
-    def __repr__(self):
+    def __str__(self) -> str:
         return f"{self.step}, {self.filename}"
+
+    def __repr__(self) -> str:
+        return f"{self.step}, {self.filename}"
+
+    def get_absolute_url(self) -> str:
+        return reverse("BudgetStep-files", kwargs={"pk": self.step_id, "file_pk": self.id})
 
 
 class BudgetStepLink(SoftDeletableModel):
@@ -354,6 +357,9 @@ class WorkflowModel(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     definition = models.JSONField()
+
+    def __str__(self) -> str:
+        return f"Workflow #{self.pk}"
 
 
 @time_cache(60)

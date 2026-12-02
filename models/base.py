@@ -178,6 +178,9 @@ class RoundScope(models.Model):
         unique_together = [("round", "vaccine")]
         ordering = ["round", "vaccine"]
 
+    def __str__(self) -> str:
+        return f"{self.round} - {self.vaccine or 'All vaccines'}"
+
 
 def make_group_campaign_scope():
     return Group.objects.create(name="hidden campaignScope")
@@ -199,6 +202,9 @@ class CampaignScope(models.Model):
         unique_together = [("campaign", "vaccine")]
         ordering = ["campaign", "vaccine"]
 
+    def __str__(self) -> str:
+        return f"{self.campaign} - {self.vaccine or 'All vaccines'}"
+
 
 class RoundDateHistoryEntryQuerySet(models.QuerySet):
     def filter_for_user(self, user: Union[User, AnonymousUser]):
@@ -209,7 +215,6 @@ class RoundDateHistoryEntryQuerySet(models.QuerySet):
 
 
 class RoundDateHistoryEntry(models.Model):
-    objects = RoundDateHistoryEntryQuerySet.as_manager()
     previous_started_at = models.DateField(null=True, blank=True)
     previous_ended_at = models.DateField(null=True, blank=True)
     started_at = models.DateField(null=True, blank=True)
@@ -230,6 +235,8 @@ class RoundDateHistoryEntry(models.Model):
     )
     modified_by = models.ForeignKey("auth.User", on_delete=models.PROTECT, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = RoundDateHistoryEntryQuerySet.as_manager()
 
     def __str__(self):
         if not self.round_id:
@@ -335,6 +342,9 @@ class SubActivityScope(models.Model):
 
     vaccine = models.CharField(max_length=12, choices=VACCINES, blank=True)
 
+    def __str__(self) -> str:
+        return f"{self.subactivity} - {self.vaccine or 'All vaccines'}"
+
 
 AGE_UNITS = [
     ("m", "Months"),
@@ -383,18 +393,6 @@ class SubActivity(models.Model):
 
 
 class Round(models.Model):
-    class Meta:
-        ordering = ["number", "started_at"]
-        constraints = [
-            models.CheckConstraint(
-                name="round_planned_requires_population_data",
-                check=Q(
-                    Q(is_planned=False)
-                    | (Q(target_population__isnull=False) & Q(percentage_covered_target_population__isnull=False))
-                ),
-            )
-        ]
-
     # With the current situation/UI, all rounds must have a start date. However, there might be legacy campaigns/rounds
     # floating around in production, and therefore consumer code must assume that this field might be NULL
     started_at = models.DateField(null=True, blank=True)
@@ -448,6 +446,18 @@ class Round(models.Model):
     preparedness_sync_status = models.CharField(max_length=10, default="FINISHED", choices=PREPAREDNESS_SYNC_STATUS)
 
     objects = models.Manager.from_queryset(RoundQuerySet)()
+
+    class Meta:
+        ordering = ["number", "started_at"]
+        constraints = [
+            models.CheckConstraint(
+                name="round_planned_requires_population_data",
+                check=Q(
+                    Q(is_planned=False)
+                    | (Q(target_population__isnull=False) & Q(percentage_covered_target_population__isnull=False))
+                ),
+            )
+        ]
 
     def __str__(self):
         if self.number is not None:
@@ -1245,6 +1255,9 @@ class SpreadSheetImport(models.Model):
     content = models.JSONField()
     spread_id = models.CharField(max_length=60, db_index=True)
 
+    def __str__(self) -> str:
+        return f"{self.spread_id} - {self.created_at:%Y-%m-%d %H:%M}"
+
     @staticmethod
     def create_for_url(spreadsheet_url: str):
         spread = open_sheet_by_url(spreadsheet_url)
@@ -1502,6 +1515,16 @@ class VaccineArrivalReport(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        indexes = [
+            models.Index(fields=["request_form", "arrival_report_date"]),  # Frequently queried together
+            models.Index(fields=["po_number"]),  # Unique field that's queried
+            models.Index(fields=["doses_received"]),  # Used in aggregations
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.request_form} - {self.arrival_report_date}"
+
     def save(self, *args, **kwargs):
         if self.doses_shipped is None:
             self.vials_shipped = None
@@ -1514,13 +1537,6 @@ class VaccineArrivalReport(models.Model):
             self.vials_received = math.ceil(self.doses_received / self.doses_per_vial)
 
         super().save(*args, **kwargs)
-
-    class Meta:
-        indexes = [
-            models.Index(fields=["request_form", "arrival_report_date"]),  # Frequently queried together
-            models.Index(fields=["po_number"]),  # Unique field that's queried
-            models.Index(fields=["doses_received"]),  # Used in aggregations
-        ]
 
 
 class VaccineStockQuerySet(models.QuerySet):
@@ -1546,7 +1562,6 @@ class VaccineStockQuerySet(models.QuerySet):
 
 
 class VaccineStock(models.Model):
-    objects = models.Manager.from_queryset(VaccineStockQuerySet)()
     MANAGEMENT_DAYS_OPEN = 7
     account = models.ForeignKey("iaso.account", on_delete=models.CASCADE, related_name="vaccine_stocks")
     country = models.ForeignKey(
@@ -1558,6 +1573,8 @@ class VaccineStock(models.Model):
         help_text="Unique (Country, Vaccine) pair",
     )
     vaccine = models.CharField(max_length=12, choices=VACCINES)
+
+    objects = models.Manager.from_queryset(VaccineStockQuerySet)()
 
     class Meta:
         unique_together = ("country", "vaccine")
@@ -1607,6 +1624,9 @@ class VaccineStockHistory(models.Model):
 
     class Meta:
         unique_together = ("round", "vaccine_stock")
+
+    def __str__(self) -> str:
+        return f"{self.vaccine_stock} - {self.round}"
 
 
 # Form A
