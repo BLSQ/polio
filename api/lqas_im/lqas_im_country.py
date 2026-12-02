@@ -36,7 +36,7 @@ class LQASIMCountryViewset(ModelViewSet):
                 project = Project.objects.get_for_user_and_app_id(user, app_id)
                 queryset = queryset.filter(account=project.account)
             except Project.DoesNotExist:
-                raise Http404("No project matching app_id")
+                raise Http404("No project matching app_id") from None
         else:
             queryset = JsonDataStore.objects.none()
         return queryset

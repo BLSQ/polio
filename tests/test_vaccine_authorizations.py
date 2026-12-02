@@ -663,7 +663,7 @@ class VaccineAuthorizationAPITestCase(APITestCase):
 
         mailing_list = list(User.objects.filter(pk__in=team.users.all()).values_list("email", flat=True))
 
-        for i, vacc_auth in enumerate(vaccine_auths):
+        for vacc_auth in vaccine_auths:
             try:
                 gpei_coordinator = Profile.objects.get(user__username__istartswith="gpei", org_units=vacc_auth.country)
                 mailing_list.append(gpei_coordinator.user.email)

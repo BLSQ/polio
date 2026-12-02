@@ -94,8 +94,8 @@ class LqasDataManager:
                 raise TypeError("account_id must be an integer")
             try:
                 self.account = Account.objects.get(id=account_id)
-            except Account.DoesNotExist:
-                raise ValueError(f"Account with ID {account_id} does not exist")
+            except Account.DoesNotExist as e:
+                raise ValueError(f"Account with ID {account_id} does not exist") from e
 
         # No account specified
         else:

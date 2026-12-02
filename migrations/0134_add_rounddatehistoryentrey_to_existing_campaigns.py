@@ -21,7 +21,7 @@ def reverse_datelog_addition_to_campaigns(apps, schema_editor):
         if round.datelogs.count() == 1:
             datelog = round.datelogs[0]
             if datelog.modified_by is None:
-                datelog.delete
+                datelog.delete()
 
 
 class Migration(migrations.Migration):

@@ -1,5 +1,5 @@
 from drf_spectacular.utils import extend_schema
-from rest_framework import status, viewsets
+from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -23,10 +23,12 @@ class PreparednessDashboardViewSet(viewsets.ViewSet):
             return Campaign.objects.filter(campaign_types=polio_type).prefetch_related("rounds")
         if self.action == "score":
             return SpreadSheetImport.objects.all()
+        return Campaign.objects.none()
 
-    def get_serializer_class(self):
+    def get_serializer_class(self) -> type[serializers.BaseSerializer]:
         if self.action == "score":
             return PreparednessScoreSerializer
+        return serializers.Serializer
 
     def list(self, request):
         r = []
