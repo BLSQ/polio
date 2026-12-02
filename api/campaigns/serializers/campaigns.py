@@ -221,7 +221,7 @@ class CampaignSerializer(serializers.ModelSerializer):
                         obr_name, validated_data["initial_org_unit"], account
                     )
             except OrgUnit.DoesNotExist:
-                raise Custom403Exception("error:Org unit does not exists.")
+                raise Custom403Exception("error:Org unit does not exists.") from None
 
         return campaign
 
@@ -377,7 +377,7 @@ class CampaignSerializer(serializers.ModelSerializer):
                 if vaccine_authorization:
                     check_total_doses_requested(vaccine_authorization[0], nOPV2_rounds, campaign)
             except OrgUnit.DoesNotExist:
-                raise Custom403Exception("error:Org unit does not exists.")
+                raise Custom403Exception("error:Org unit does not exists.") from None
 
         log_campaign_modification(campaign, old_campaign_dump, self.context["request"].user)
         return campaign

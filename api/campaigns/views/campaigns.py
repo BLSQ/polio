@@ -725,10 +725,10 @@ Timeline tracker Automated message
 
         try:
             cug = CountryUsersGroup.objects.get(country=country)
-        except CountryUsersGroup.DoesNotExist:
+        except CountryUsersGroup.DoesNotExist as e:
             raise serializers.ValidationError(
                 f"Country {country.name} is not configured, please go to Configuration page"
-            )
+            ) from e
         users = cug.users.all()
         emails = [user.email for user in users if user.email]
         if not emails:

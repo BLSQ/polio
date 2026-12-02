@@ -192,7 +192,9 @@ def validator_template(value: str):
         # this will raise an error if the template cannot be parsed
         Engine.get_default().from_string(value)
     except TemplateSyntaxError as e:
-        raise ValidationError(_("Error in template: %(error)s"), code="invalid_template", params={"error": str(e)})
+        raise ValidationError(
+            _("Error in template: %(error)s"), code="invalid_template", params={"error": str(e)}
+        ) from e
 
 
 class MailTemplate(models.Model):
