@@ -49,117 +49,22 @@ from plugins.polio.preparedness.display_utils import (
 )
 from plugins.polio.preparedness.parser import open_sheet_by_url
 from plugins.polio.preparedness.spread_cache import CachedSpread
+from plugins.polio.vaccines import (
+    DOSES_PER_VIAL_CONFIG_SLUG,
+    INDIVIDUAL_VACCINES,
+    VACCINES,
+    VIRUSES,
+    get_scope_vaccine,
+    normalize_vaccine_for_supply_chain,
+    scope_vaccines_for_individual_vaccine,
+    supply_chain_vaccines_for_scope_vaccine,
+)
 
 
 REGULAR = "regular"
 PREVENTIVE = "is_preventive"
 PLANNED = "is_planned"
 ON_HOLD = "on_hold"
-DOSES_PER_VIAL_CONFIG_SLUG = "vaccine_doses_per_vial"
-
-VIRUSES = [
-    ("PV1", _("PV1")),
-    ("PV2", _("PV2")),
-    ("PV3", _("PV3")),
-    ("cVDPV2", _("cVDPV2")),
-    ("WPV1", _("WPV1")),
-    ("PV1 & cVDPV2", _("PV1 & cVDPV2")),
-    ("cVDPV1 & cVDPV2", _("cVDPV1 & cVDPV2")),
-]
-
-VACCINES = [
-    ("mOPV2", _("mOPV2")),
-    ("nOPV2", _("nOPV2")),
-    ("bOPV", _("bOPV")),
-    ("nOPV2 & bOPV", _("nOPV2 & bOPV")),
-    ("IPV", _("IPV")),
-    ("fIPV", _("fIPV")),
-    ("IPV & bOPV", _("IPV & bOPV")),
-    ("fIPV & bOPV", _("fIPV & bOPV")),
-    ("IPV & nOPV2", _("IPV & nOPV2")),
-    ("fIPV & nOPV2", _("fIPV & nOPV2")),
-    ("IPV & nOPV2 & bOPV", _("IPV & nOPV2 & bOPV")),
-    ("fIPV & nOPV2 & bOPV", _("fIPV & nOPV2 & bOPV")),
-]
-
-INDIVIDUAL_VACCINES = [
-    ("mOPV2", _("mOPV2")),
-    ("nOPV2", _("nOPV2")),
-    ("bOPV", _("bOPV")),
-    ("IPV", _("IPV")),
-]
-
-VACCINES_BY_VIRUS = {
-    "PV1": ["bOPV", "IPV", "fIPV", "IPV & bOPV", "fIPV & bOPV"],
-    "PV3": ["bOPV", "IPV", "fIPV", "IPV & bOPV", "fIPV & bOPV"],
-    "cVDPV2": ["nOPV2", "IPV", "fIPV", "IPV & nOPV2", "fIPV & nOPV2"],
-    "WPV1": ["bOPV", "IPV", "fIPV", "IPV & bOPV", "fIPV & bOPV"],
-    "PV1 & cVDPV2": [
-        "nOPV2",
-        "bOPV",
-        "nOPV2 & bOPV",
-        "IPV",
-        "fIPV",
-        "IPV & nOPV2",
-        "IPV & bOPV",
-        "IPV & nOPV2 & bOPV",
-        "fIPV & nOPV2",
-        "fIPV & bOPV",
-        "fIPV & nOPV2 & bOPV",
-    ],
-    "cVDPV1 & cVDPV2": [
-        "nOPV2",
-        "bOPV",
-        "nOPV2 & bOPV",
-        "IPV",
-        "fIPV",
-        "IPV & nOPV2",
-        "IPV & bOPV",
-        "IPV & nOPV2 & bOPV",
-        "fIPV & nOPV2",
-        "fIPV & bOPV",
-        "fIPV & nOPV2 & bOPV",
-    ],
-}
-
-
-SUPPLY_CHAIN_VACCINE_ALIASES = {"fIPV": "IPV"}
-
-
-def invalid_vaccines_for_virus(virus, vaccines):
-    allowed_vaccines = VACCINES_BY_VIRUS.get(virus)
-    if not virus or allowed_vaccines is None:
-        return []
-    return sorted(vaccine for vaccine in vaccines if vaccine not in allowed_vaccines)
-
-
-def normalize_vaccine_for_supply_chain(vaccine):
-    return SUPPLY_CHAIN_VACCINE_ALIASES.get(vaccine, vaccine)
-
-
-def scope_vaccines_for_individual_vaccine(vaccine):
-    """Every VACCINES value whose vaccines include `vaccine`, once fIPV is read as IPV."""
-    matching_values = []
-    for value, _label in VACCINES:
-        tokens = {normalize_vaccine_for_supply_chain(token.strip()) for token in value.split("&")}
-        if vaccine in tokens:
-            matching_values.append(value)
-    return matching_values
-
-
-def supply_chain_vaccines_for_scope_vaccine(scope_vaccine):
-    if not scope_vaccine:
-        return []
-    return sorted(
-        {normalize_vaccine_for_supply_chain(token.strip()) for token in scope_vaccine.split("&") if token.strip()}
-    )
-
-
-DOSES_PER_VIAL = {
-    "mOPV2": 20,
-    "nOPV2": 50,
-    "bOPV": 20,
-}
 
 LANGUAGES = [
     ("FR", "Français"),
@@ -392,7 +297,7 @@ class RoundQuerySet(models.QuerySet):
         for requested_vaccine in requested_vaccines[1:]:
             scope_vaccines &= set(scope_vaccines_for_individual_vaccine(requested_vaccine))
         return (
-            self.select_related("campaign")
+            self.select_related("campaign__country")
             .prefetch_related("scopes", "campaign__scopes")
             .filter(
                 (Q(campaign__separate_scopes_per_round=False) & Q(campaign__scopes__vaccine__in=scope_vaccines))
@@ -1221,7 +1126,7 @@ class Campaign(SoftDeletableModel):
     def split_combined_vaccines(vaccines):
         single_vaccines = set()
         for vaccine in vaccines:
-            single_vaccines.update(token.strip() for token in vaccine.split("&") if token.strip())
+            single_vaccines.update(get_scope_vaccine(vaccine).tokens)
         return single_vaccines
 
     def update_geojson_field(self):
