@@ -11,7 +11,7 @@ from rest_framework.viewsets import GenericViewSet
 
 from iaso.api.common import Paginator
 from plugins.polio.models import DestructionReport, IncidentReport, VaccineStock
-from plugins.polio.models.base import supply_chain_vaccines_for_scope_vaccine
+from plugins.polio.vaccines import supply_chain_vaccines_for_scope_vaccine
 
 
 class VaccineReportingFilterBackend(filters.BaseFilterBackend):
