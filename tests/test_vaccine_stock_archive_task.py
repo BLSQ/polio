@@ -784,6 +784,24 @@ class TestVaccineStockArchive(TaskAPITestCase):
         received_vaccines = self.archived_vaccines(round_1)
         self.assertEqual(sorted(expected_vaccines), received_vaccines)
 
+    def test_round_with_several_scopes_matching_one_stock_is_archived_once(self):
+        """Two scopes drawing on the same stock ("IPV" and "IPV & bOPV") must not yield the round twice."""
+        round_1 = self.archive_campaign_with_scope("RDC_CAMPAIGN_TWO_IPV_SCOPES", "IPV", ["IPV", "bOPV"])
+        second_scope_group = m.Group.objects.create(
+            name="RDC_CAMPAIGN_TWO_IPV_SCOPES_second_scope", source_version=self.source_version_1
+        )
+        pm.CampaignScope.objects.create(campaign=round_1.campaign, vaccine="IPV & bOPV", group=second_scope_group)
+
+        self.run_archive_task("RDC_CAMPAIGN_TWO_IPV_SCOPES")
+
+        expected_vaccines = ["IPV", "bOPV"]
+        received_vaccines = self.archived_vaccines(round_1)
+        self.assertEqual(sorted(expected_vaccines), received_vaccines)
+
+        # One (round, vaccine) pair each for IPV and bOPV.
+        task = m.Task.objects.get(name="archive_vaccine_stock")
+        self.assertEqual(2, task.end_value)
+
     def test_no_fipv_stock_is_ever_created_by_the_task(self):
         """The task iterates INDIVIDUAL_VACCINES, which holds no fIPV (section 5.3)."""
         round_1 = self.archive_campaign_with_scope("RDC_CAMPAIGN_FIPV_NO_STOCK", "fIPV & bOPV", ["IPV", "bOPV"])
