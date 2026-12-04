@@ -67,7 +67,7 @@ def archive_vaccine_stock_for_rounds(date=None, country=None, campaign=None, vac
         vax_rounds_qs = rounds_qs.filter(
             (Q(campaign__separate_scopes_per_round=False) & Q(campaign__scopes__vaccine__in=scope_vaccines))
             | (Q(campaign__separate_scopes_per_round=True) & Q(scopes__vaccine__in=scope_vaccines))
-        )
+        ).distinct()
 
         # Exclude rounds that already have a history entry for this vaccine
         vax_dict[vax] = vax_rounds_qs.exclude(
