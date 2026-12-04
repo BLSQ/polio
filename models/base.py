@@ -49,43 +49,22 @@ from plugins.polio.preparedness.display_utils import (
 )
 from plugins.polio.preparedness.parser import open_sheet_by_url
 from plugins.polio.preparedness.spread_cache import CachedSpread
+from plugins.polio.vaccines import (
+    DOSES_PER_VIAL_CONFIG_SLUG,
+    INDIVIDUAL_VACCINES,
+    VACCINES,
+    VIRUSES,
+    get_scope_vaccine,
+    normalize_vaccine_for_supply_chain,
+    scope_vaccines_for_individual_vaccine,
+    supply_chain_vaccines_for_scope_vaccine,
+)
 
 
 REGULAR = "regular"
 PREVENTIVE = "is_preventive"
 PLANNED = "is_planned"
 ON_HOLD = "on_hold"
-DOSES_PER_VIAL_CONFIG_SLUG = "vaccine_doses_per_vial"
-
-VIRUSES = [
-    ("PV1", _("PV1")),
-    ("PV2", _("PV2")),
-    ("PV3", _("PV3")),
-    ("cVDPV2", _("cVDPV2")),
-    ("WPV1", _("WPV1")),
-    ("PV1 & cVDPV2", _("PV1 & cVDPV2")),
-    ("cVDPV1 & cVDPV2", _("cVDPV1 & cVDPV2")),
-]
-
-VACCINES = [
-    ("mOPV2", _("mOPV2")),
-    ("nOPV2", _("nOPV2")),
-    ("bOPV", _("bOPV")),
-    ("nOPV2 & bOPV", _("nOPV2 & bOPV")),
-]
-
-INDIVIDUAL_VACCINES = [
-    ("mOPV2", _("mOPV2")),
-    ("nOPV2", _("nOPV2")),
-    ("bOPV", _("bOPV")),
-    ("IPV", _("IPV")),
-]
-
-DOSES_PER_VIAL = {
-    "mOPV2": 20,
-    "nOPV2": 50,
-    "bOPV": 20,
-}
 
 LANGUAGES = [
     ("FR", "Français"),
@@ -172,7 +151,7 @@ class RoundScope(models.Model):
     )
     round = models.ForeignKey("Round", on_delete=models.CASCADE, related_name="scopes")
 
-    vaccine = models.CharField(max_length=12, choices=VACCINES, blank=True)
+    vaccine = models.CharField(max_length=30, choices=VACCINES, blank=True)
 
     class Meta:
         unique_together = [("round", "vaccine")]
@@ -196,7 +175,7 @@ class CampaignScope(models.Model):
         default=make_group_campaign_scope,
     )
     campaign = models.ForeignKey("Campaign", on_delete=models.CASCADE, related_name="scopes")
-    vaccine = models.CharField(max_length=12, choices=VACCINES, blank=True)
+    vaccine = models.CharField(max_length=30, choices=VACCINES, blank=True)
 
     class Meta:
         unique_together = [("campaign", "vaccine")]
@@ -311,13 +290,20 @@ class RoundQuerySet(models.QuerySet):
         return data
 
     def filter_by_vaccine_name(self, vaccine_name):
+        requested_vaccines = supply_chain_vaccines_for_scope_vaccine(vaccine_name)
+        if not requested_vaccines:
+            return self.none()
+        scope_vaccines = set(scope_vaccines_for_individual_vaccine(requested_vaccines[0]))
+        for requested_vaccine in requested_vaccines[1:]:
+            scope_vaccines &= set(scope_vaccines_for_individual_vaccine(requested_vaccine))
         return (
-            self.select_related("campaign")
+            self.select_related("campaign__country")
             .prefetch_related("scopes", "campaign__scopes")
             .filter(
-                (Q(campaign__separate_scopes_per_round=False) & Q(campaign__scopes__vaccine=vaccine_name))
-                | (Q(campaign__separate_scopes_per_round=True) & Q(scopes__vaccine=vaccine_name))
+                (Q(campaign__separate_scopes_per_round=False) & Q(campaign__scopes__vaccine__in=scope_vaccines))
+                | (Q(campaign__separate_scopes_per_round=True) & Q(scopes__vaccine__in=scope_vaccines))
             )
+            .distinct()
         )
 
     def filter_for_user(self: QuerySet, user: Union[User, AnonymousUser]):
@@ -340,7 +326,7 @@ class SubActivityScope(models.Model):
     )
     subactivity = models.ForeignKey("SubActivity", on_delete=models.CASCADE, related_name="scopes")
 
-    vaccine = models.CharField(max_length=12, choices=VACCINES, blank=True)
+    vaccine = models.CharField(max_length=30, choices=VACCINES, blank=True)
 
     def __str__(self) -> str:
         return f"{self.subactivity} - {self.vaccine or 'All vaccines'}"
@@ -1103,6 +1089,11 @@ class Campaign(SoftDeletableModel):
         return sorted(list(self.split_combined_vaccines(vaccines)))
 
     @property
+    def supply_chain_vaccines_list(self):
+        """single_vaccines_extended_list seen by supply chain and stock: fIPV counted as IPV."""
+        return sorted({normalize_vaccine_for_supply_chain(v) for v in self.single_vaccines_extended_list})
+
+    @property
     def single_vaccines_full_list(self):
         """Same as self.single_vaccines_full_list, but includes sub_activities"""
         vaccines = set(self.vaccines_full_list)
@@ -1133,11 +1124,10 @@ class Campaign(SoftDeletableModel):
 
     @staticmethod
     def split_combined_vaccines(vaccines):
-        if VACCINES[3][0] in vaccines:
-            vaccines.remove(VACCINES[3][0])
-            vaccines.add(VACCINES[1][0])
-            vaccines.add(VACCINES[2][0])
-        return vaccines
+        single_vaccines = set()
+        for vaccine in vaccines:
+            single_vaccines.update(get_scope_vaccine(vaccine).tokens)
+        return single_vaccines
 
     def update_geojson_field(self):
         "Update the geojson field on the campaign DOES NOT TRIGGER the save() you have to do it manually"
@@ -1573,7 +1563,7 @@ class VaccineStock(models.Model):
         related_name="vaccine_stocks",
         help_text="Unique (Country, Vaccine) pair",
     )
-    vaccine = models.CharField(max_length=12, choices=VACCINES)
+    vaccine = models.CharField(max_length=30, choices=INDIVIDUAL_VACCINES)
 
     objects = models.Manager.from_queryset(VaccineStockQuerySet)()
 
@@ -2359,14 +2349,17 @@ class VaccineStockCalculator:
             campaign__deleted_at__isnull=True,
         )
         if self.end_date:
+            # A combined scope ("IPV & nOPV2") counts for each of its vaccines,
+            # and an fIPV scope counts for IPV, since fIPV draws on IPV stock.
+            eligible_scope_vaccines = scope_vaccines_for_individual_vaccine(self.vaccine_stock.vaccine)
             eligible_rounds = (
                 Round.objects.filter(campaign=OuterRef("campaign"))
                 .filter(
                     (
                         Q(campaign__separate_scopes_per_round=False)
-                        & Q(campaign__scopes__vaccine=self.vaccine_stock.vaccine)
+                        & Q(campaign__scopes__vaccine__in=eligible_scope_vaccines)
                     )
-                    | (Q(campaign__separate_scopes_per_round=True) & Q(scopes__vaccine=self.vaccine_stock.vaccine))
+                    | (Q(campaign__separate_scopes_per_round=True) & Q(scopes__vaccine__in=eligible_scope_vaccines))
                 )
                 .filter(ended_at__lte=self.end_date)
                 .filter(id__in=OuterRef("rounds"))
@@ -2783,7 +2776,9 @@ class VaccineStockCalculator:
         if not presentation_config:
             return None
 
-        options = presentation_config.content[self.vaccine_stock.vaccine]
+        # .get(): an environment whose Config lacks the key must not 500. The
+        # lookup is normalized so fIPV is read as IPV — the Config has no fIPV key.
+        options = presentation_config.content.get(normalize_vaccine_for_supply_chain(self.vaccine_stock.vaccine))
         if not options:
             return None
         results = {}
