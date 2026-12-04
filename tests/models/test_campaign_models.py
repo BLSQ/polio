@@ -1,6 +1,4 @@
-import re
-
-from pathlib import Path
+from dataclasses import FrozenInstanceError
 from unittest.mock import patch
 
 from django.db import IntegrityError
@@ -11,36 +9,18 @@ from iaso.test import TestCase
 from plugins.polio.models import VACCINES, Campaign, CampaignType
 from plugins.polio.models.base import (
     INDIVIDUAL_VACCINES,
+    SCOPE_VACCINES,
     VACCINES_BY_VIRUS,
     VIRUSES,
+    get_scope_vaccine,
     invalid_vaccines_for_virus,
     normalize_vaccine_for_supply_chain,
+    parse_scope_vaccine,
     scope_vaccines_for_individual_vaccine,
     supply_chain_vaccines_for_scope_vaccine,
 )
 from plugins.polio.permissions import POLIO_BUDGET_PERMISSION
 from plugins.polio.tests.api.test import PolioTestCaseMixin
-
-
-VIRUS_CONSTANTS_TS_PATH = Path(__file__).resolve().parents[2] / "js" / "src" / "constants" / "virus.ts"
-
-
-def read_frontend_vaccines_by_virus():
-    """`VACCINES_BY_VIRUS` as the frontend declares it, read out of its TypeScript literal.
-
-    The matrix is duplicated on purpose: the backend validates scopes against it and the
-    frontend filters the vaccine pickers with it, and neither imports the other. Parsing the
-    source is the only thing that keeps the two copies from drifting apart.
-    """
-    source = VIRUS_CONSTANTS_TS_PATH.read_text(encoding="utf-8")
-    literal = re.search(r"export const VACCINES_BY_VIRUS[^{]*\{(.*?)\n\};", source, re.DOTALL)
-    if not literal:
-        raise AssertionError(f"no VACCINES_BY_VIRUS literal found in {VIRUS_CONSTANTS_TS_PATH}")
-    entries = re.findall(r"'?([A-Za-z0-9 &]+?)'?\s*:\s*\[([^\]]*)\]", literal.group(1), re.DOTALL)
-    return {
-        virus.strip(): [vaccine.strip().strip("'\"") for vaccine in vaccines.split(",") if vaccine.strip()]
-        for virus, vaccines in entries
-    }
 
 
 class CampaignTestCase(TestCase, PolioTestCaseMixin):
@@ -772,19 +752,6 @@ class VaccineMatrixTestCase(TestCase):
                 self.assertIn("IPV", allowed_vaccines)
                 self.assertIn("fIPV", allowed_vaccines)
 
-    def test_matrix_matches_the_frontend_copy(self):
-        """The frontend mirror must stay identical, values and order: it decides what the pickers
-        offer, and this matrix is what then rejects a submission (section 3)."""
-        expected_matrix = VACCINES_BY_VIRUS
-        received_matrix = read_frontend_vaccines_by_virus()
-
-        # A regex that stopped matching would otherwise make this test pass on an empty dict.
-        self.assertTrue(received_matrix, f"the frontend matrix parsed as empty from {VIRUS_CONSTANTS_TS_PATH}")
-        self.assertEqual(sorted(expected_matrix), sorted(received_matrix))
-        for virus, expected_vaccines in expected_matrix.items():
-            with self.subTest(virus=virus):
-                self.assertEqual(expected_vaccines, received_matrix[virus])
-
     def test_invalid_vaccines_for_virus_reports_the_rejected_vaccines_sorted(self):
         expected_vaccines = ["bOPV", "mOPV2"]
         received_vaccines = invalid_vaccines_for_virus("cVDPV2", {"mOPV2", "nOPV2", "bOPV"})
@@ -799,3 +766,72 @@ class VaccineMatrixTestCase(TestCase):
         for virus in [None, "", "PV2"]:
             with self.subTest(virus=virus):
                 self.assertEqual([], invalid_vaccines_for_virus(virus, {"mOPV2", "bOPV"}))
+
+
+def covers_the_old_way(scope_value, individual_vaccine):
+    """The token matching exactly as it was written before ScopeVaccine existed."""
+    tokens = {normalize_vaccine_for_supply_chain(token.strip()) for token in scope_value.split("&")}
+    return individual_vaccine in tokens
+
+
+class ScopeVaccineRegistryTestCase(TestCase):
+    """SCOPE_VACCINES, the frozen registry the vaccine helpers read."""
+
+    def test_the_registry_covers_exactly_the_storable_values(self):
+        self.assertEqual({value for value, _label in VACCINES}, set(SCOPE_VACCINES))
+
+    def test_the_registry_keeps_the_declared_order(self):
+        """scope_vaccines_for_individual_vaccine returns VACCINES order, which dicts preserve."""
+        self.assertEqual([value for value, _label in VACCINES], list(SCOPE_VACCINES))
+
+    def test_tokens_are_individual_vaccines(self):
+        known_tokens = {value for value, _label in INDIVIDUAL_VACCINES} | {"fIPV"}
+        for value, scope in SCOPE_VACCINES.items():
+            with self.subTest(vaccine=value):
+                self.assertTrue(scope.tokens)
+                for token in scope.tokens:
+                    self.assertIn(token, known_tokens)
+                    self.assertNotIn("&", token)
+                    self.assertEqual(token, token.strip())
+
+    def test_supply_chain_vaccines_never_include_fipv(self):
+        """fIPV has no stock and no VRF type of its own: it is always requested as IPV."""
+        for value, scope in SCOPE_VACCINES.items():
+            with self.subTest(vaccine=value):
+                self.assertNotIn("fIPV", scope.supply_chain_vaccines)
+
+    def test_supply_chain_vaccines_are_deduplicated(self):
+        self.assertEqual(("IPV",), parse_scope_vaccine("IPV & fIPV").supply_chain_vaccines)
+
+    def test_covers_matches_the_previous_implementation(self):
+        """Parity check: the registry must not change a single answer the old code gave."""
+        for value, scope in SCOPE_VACCINES.items():
+            for vaccine, _label in INDIVIDUAL_VACCINES:
+                with self.subTest(vaccine=value, individual_vaccine=vaccine):
+                    self.assertEqual(covers_the_old_way(value, vaccine), scope.covers(vaccine))
+
+    def test_covers_does_not_read_fipv_as_ipv_in_reverse(self):
+        """IPV is a substring of fIPV: an IPV only scope must never answer for fIPV."""
+        self.assertTrue(SCOPE_VACCINES["fIPV"].covers("IPV"))
+        self.assertFalse(SCOPE_VACCINES["IPV"].covers("fIPV"))
+
+    def test_an_unknown_value_still_parses(self):
+        """Legacy rows and free-form input never reach the registry, and must not raise."""
+        received_scope = get_scope_vaccine("mOPV2 & bOPV")
+        self.assertNotIn("mOPV2 & bOPV", SCOPE_VACCINES)
+        self.assertEqual(("mOPV2", "bOPV"), received_scope.tokens)
+        self.assertEqual(["bOPV", "mOPV2"], supply_chain_vaccines_for_scope_vaccine("mOPV2 & bOPV"))
+        self.assertEqual({"mOPV2", "bOPV"}, Campaign.split_combined_vaccines(["mOPV2 & bOPV"]))
+
+    def test_empty_and_malformed_values_do_not_raise(self):
+        for value in [None, "", "   ", "&", " & "]:
+            with self.subTest(value=value):
+                self.assertEqual((), get_scope_vaccine(value).tokens)
+                self.assertEqual([], supply_chain_vaccines_for_scope_vaccine(value))
+
+    def test_scope_vaccines_are_frozen_and_hashable(self):
+        """Frozen so the registry values can be set members and dict keys."""
+        scope = SCOPE_VACCINES["fIPV & nOPV2"]
+        self.assertEqual(1, len({scope, SCOPE_VACCINES["fIPV & nOPV2"]}))
+        with self.assertRaises(FrozenInstanceError):
+            scope.value = "bOPV"

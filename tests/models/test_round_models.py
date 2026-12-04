@@ -147,3 +147,106 @@ class RoundModelTestCase(APITestCase, PolioTestCaseMixin):
     def test_str_without_campaign(self):
         round_without_campaign = pm.Round.objects.create(number=99)
         self.assertEqual(str(round_without_campaign), f"Round {round_without_campaign.pk}")
+
+
+class RoundQuerySetVaccineFilterTestCase(APITestCase, PolioTestCaseMixin):
+    """These tests pin the query count so that expansion stays one indexed `IN` instead of growing
+    with the number of matching rounds.
+    """
+
+    # The main query, plus one prefetch each for `scopes` and `campaign__scopes`.
+    EXPECTED_QUERY_COUNT = 3
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.account, cls.datasource, cls.source_version, cls.project = cls.create_account_datasource_version_project(
+            "Default source", "Default account", "Default project"
+        )
+        cls.ou_type_country = cls.create_org_unit_type(name="COUNTRY", projects=[cls.project])
+        cls.ou_type_district = cls.create_org_unit_type(name="DISTRICT", projects=[cls.project])
+
+        # A combination scope that only mentions fIPV: its 3 rounds must answer an IPV filter.
+        cls.combination_campaign = cls.create_scoped_campaign("COMBINATION", "fIPV & nOPV2")
+
+        # Round scopes instead of a campaign scope, to cover the other branch of the filter's Q.
+        cls.round_scope_campaign = cls.create_scoped_campaign("ROUND_SCOPE", "mOPV2")
+        cls.round_scope_campaign.separate_scopes_per_round = True
+        cls.round_scope_campaign.save()
+        round_scope_rounds = cls.round_scope_campaign.rounds.order_by("number")
+        cls.add_scope_to_round(
+            rnd=round_scope_rounds[0],
+            org_units=[],
+            vaccine="IPV",
+            source_version=cls.source_version,
+        )
+        cls.add_scope_to_round(
+            rnd=round_scope_rounds[1],
+            org_units=[],
+            vaccine="bOPV",
+            source_version=cls.source_version,
+        )
+
+        # Must never match an IPV filter: mOPV2 is the one vaccine no combination contains.
+        cls.unrelated_campaign = cls.create_scoped_campaign("UNRELATED", "mOPV2")
+
+    @classmethod
+    def create_scoped_campaign(cls, name, vaccine):
+        campaign, *_ = cls.create_campaign(
+            obr_name=name,
+            account=cls.account,
+            source_version=cls.source_version,
+            country_ou_type=cls.ou_type_country,
+            district_ou_type=cls.ou_type_district,
+            country_name=f"{name}_COUNTRY",
+            district_name=f"{name}_DISTRICT",
+            vaccine=vaccine,
+        )
+        return campaign
+
+    @staticmethod
+    def consume(queryset):
+        """Read everything the queryset promises to have fetched, so a missing `select_related`
+        or `prefetch_related` shows up as extra queries rather than passing silently."""
+        return [
+            (
+                rnd.campaign.obr_name,
+                [scope.vaccine for scope in rnd.scopes.all()],
+                [scope.vaccine for scope in rnd.campaign.scopes.all()],
+            )
+            for rnd in queryset
+        ]
+
+    def test_expands_an_individual_vaccine_onto_the_scope_values_containing_it(self):
+        received_rounds = pm.Round.objects.filter_by_vaccine_name("IPV")
+
+        # 3 rounds under the "fIPV & nOPV2" campaign scope, 1 under the "IPV" round scope.
+        self.assertEqual(4, received_rounds.count())
+        self.assertEqual(
+            {"COMBINATION", "ROUND_SCOPE"},
+            {rnd.campaign.obr_name for rnd in received_rounds},
+        )
+
+    def test_does_not_match_a_vaccine_no_combination_contains(self):
+        received_rounds = pm.Round.objects.filter_by_vaccine_name("mOPV2")
+        self.assertEqual({"UNRELATED"}, {rnd.campaign.obr_name for rnd in received_rounds})
+
+    def test_query_count_does_not_grow_with_the_number_of_matching_rounds(self):
+        with self.assertNumQueries(self.EXPECTED_QUERY_COUNT):
+            self.assertEqual(4, len(self.consume(pm.Round.objects.filter_by_vaccine_name("IPV"))))
+
+        # 3 more matching rounds, under a different scope value and a different country.
+        self.create_scoped_campaign("EXTRA", "IPV & bOPV")
+
+        with self.assertNumQueries(self.EXPECTED_QUERY_COUNT):
+            self.assertEqual(7, len(self.consume(pm.Round.objects.filter_by_vaccine_name("IPV"))))
+
+    def test_as_ui_dropdown_data_does_not_query_once_per_round(self):
+        """`as_ui_dropdown_data` lives on the same queryset and reads `campaign.country.name`,
+        so chaining the two must not fall back to one query per round."""
+        with self.assertNumQueries(self.EXPECTED_QUERY_COUNT):
+            received_data = pm.Round.objects.filter_by_vaccine_name("IPV").as_ui_dropdown_data()
+
+        self.assertEqual(4, len(received_data["rounds"]))
+        self.assertEqual(
+            {"COMBINATION_COUNTRY", "ROUND_SCOPE_COUNTRY"}, {c["label"] for c in received_data["countries"]}
+        )
