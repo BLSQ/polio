@@ -4,7 +4,7 @@ from rest_framework import serializers
 from iaso.models import Group
 from plugins.polio.api.shared_serializers import GroupSerializer
 from plugins.polio.models import Round, SubActivity, SubActivityScope
-from plugins.polio.models.base import VACCINES_BY_VIRUS, invalid_vaccines_for_virus
+from plugins.polio.vaccines import VACCINES_BY_VIRUS, invalid_vaccines_for_virus
 
 
 class SubActivityScopeSerializer(serializers.ModelSerializer):

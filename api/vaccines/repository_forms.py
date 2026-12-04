@@ -21,7 +21,7 @@ from plugins.polio.models import (
     VaccineRequestForm,
     VaccineRequestFormType,
 )
-from plugins.polio.models.base import (
+from plugins.polio.vaccines import (
     INDIVIDUAL_VACCINES,
     normalize_vaccine_for_supply_chain,
     scope_vaccines_for_individual_vaccine,
