@@ -71,7 +71,7 @@ export const MapScope: FunctionComponent<Props> = ({
             const scope = findScopeWithOrgUnit(scopes, shape.id);
 
             if (scope) {
-                const vaccine = availableVaccines.find(
+                const vaccine = polioVaccines.find(
                     v => v.value === scope.vaccine,
                 );
                 const styles = {
@@ -83,7 +83,7 @@ export const MapScope: FunctionComponent<Props> = ({
             if (values.org_unit?.id === shape.id) return initialDistrict;
             return unselectedPathOptions;
         },
-        [scopes, values.org_unit?.id, availableVaccines],
+        [scopes, values.org_unit?.id],
     );
     const filterOrgUnits = useCallback(
         (orgUnits: OrgUnit[]) =>
