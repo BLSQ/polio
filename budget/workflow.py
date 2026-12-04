@@ -150,6 +150,4 @@ def can_user_transition(transition: Transition, user, campaign: "plugins.polio.m
     teams = effective_teams(campaign, transition.teams_ids_can_transition)
 
     # is user is in one of the teams
-    if Team.objects.filter(id__in=teams).filter(users=user).exists():
-        return True
-    return False
+    return Team.objects.filter(id__in=teams).filter(users=user).exists()
