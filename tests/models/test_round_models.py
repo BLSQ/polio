@@ -203,6 +203,13 @@ class RoundQuerySetVaccineFilterTestCase(APITestCase, PolioTestCaseMixin):
         )
         return campaign
 
+    @classmethod
+    def add_campaign_scope(cls, campaign, vaccine):
+        group = m.Group.objects.create(
+            name=f"{campaign.obr_name}_{vaccine}_campaign_scope", source_version=cls.source_version
+        )
+        return pm.CampaignScope.objects.create(campaign=campaign, vaccine=vaccine, group=group)
+
     @staticmethod
     def consume(queryset):
         """Read everything the queryset promises to have fetched, so a missing `select_related`
@@ -229,6 +236,18 @@ class RoundQuerySetVaccineFilterTestCase(APITestCase, PolioTestCaseMixin):
     def test_does_not_match_a_vaccine_no_combination_contains(self):
         received_rounds = pm.Round.objects.filter_by_vaccine_name("mOPV2")
         self.assertEqual({"UNRELATED"}, {rnd.campaign.obr_name for rnd in received_rounds})
+
+    def test_a_round_is_returned_once_when_several_of_its_scopes_match(self):
+        campaign = self.create_scoped_campaign("TWO_SCOPES", "IPV")
+        self.add_campaign_scope(campaign, "fIPV & nOPV2")
+
+        received_rounds = list(pm.Round.objects.filter_by_vaccine_name("IPV"))
+
+        self.assertEqual(len(received_rounds), len(set(received_rounds)))
+        self.assertEqual(3, len([rnd for rnd in received_rounds if rnd.campaign_id == campaign.id]))
+        # The 4 rounds the fixture already matched, plus this campaign's 3.
+        self.assertEqual(7, len(received_rounds))
+        self.assertEqual(7, pm.Round.objects.filter_by_vaccine_name("IPV").count())
 
     def test_query_count_does_not_grow_with_the_number_of_matching_rounds(self):
         with self.assertNumQueries(self.EXPECTED_QUERY_COUNT):
