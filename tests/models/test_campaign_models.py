@@ -6,19 +6,22 @@ from django.test import TestCase
 
 from iaso.models import OrgUnit, OrgUnitType
 from iaso.test import TestCase
-from plugins.polio.models import VACCINES, Campaign, CampaignType
-from plugins.polio.models.base import (
+from plugins.polio.models import Campaign, CampaignType
+from plugins.polio.permissions import POLIO_BUDGET_PERMISSION
+from plugins.polio.tests.api.test import PolioTestCaseMixin
+from plugins.polio.vaccines import (
     INDIVIDUAL_VACCINES,
+    SCOPE_VACCINES,
+    VACCINES,
+    VACCINES_BY_VIRUS,
     VIRUSES,
     get_scope_vaccine,
     invalid_vaccines_for_virus,
     normalize_vaccine_for_supply_chain,
+    parse_scope_vaccine,
     scope_vaccines_for_individual_vaccine,
     supply_chain_vaccines_for_scope_vaccine,
 )
-from plugins.polio.permissions import POLIO_BUDGET_PERMISSION
-from plugins.polio.tests.api.test import PolioTestCaseMixin
-from plugins.polio.vaccines import SCOPE_VACCINES, VACCINES_BY_VIRUS, parse_scope_vaccine
 
 
 class CampaignTestCase(TestCase, PolioTestCaseMixin):
