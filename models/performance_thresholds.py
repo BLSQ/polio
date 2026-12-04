@@ -89,10 +89,7 @@ class PerformanceThresholds(SoftDeletableModel):
     def is_json_logic_expression(data):
         if not data:
             return False
-        if isinstance(data, str):
-            dict_data = json.loads(data)
-        else:
-            dict_data = data
+        dict_data = json.loads(data) if isinstance(data, str) else data
 
         for key, value in dict_data.items():
             if key not in ["and", "or"]:

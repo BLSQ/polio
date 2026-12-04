@@ -101,11 +101,10 @@ class LqasRoundData(models.Model):
         """Custom validation to ensure subactivity belongs to the same round"""
         super().clean()
 
-        if self.subactivity and self.round:
-            if self.subactivity.round != self.round:
-                raise ValidationError(
-                    {"subactivity": _("SubActivity must belong to the same round as the LQAS Activity Stats.")}
-                )
+        if self.subactivity and self.round and self.subactivity.round != self.round:
+            raise ValidationError(
+                {"subactivity": _("SubActivity must belong to the same round as the LQAS Activity Stats.")}
+            )
 
 
 class LqasDistrictData(models.Model):
@@ -167,8 +166,7 @@ class LqasDistrictData(models.Model):
         """Custom validation to ensure subactivity belongs to the same round"""
         super().clean()
 
-        if self.subactivity and self.round:
-            if self.subactivity.round != self.round:
-                raise ValidationError(
-                    {"subactivity": _("SubActivity must belong to the same round as the LQAS Activity Stats.")}
-                )
+        if self.subactivity and self.round and self.subactivity.round != self.round:
+            raise ValidationError(
+                {"subactivity": _("SubActivity must belong to the same round as the LQAS Activity Stats.")}
+            )

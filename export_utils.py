@@ -61,7 +61,7 @@ def generate_xlsx_campaigns_calendar(filename: str, datas: Any) -> Workbook:
         cell_border(cell_country_format, False, True)
         # loop over rounds for each month
         for month in range(1, 13):
-            if str(month) in datas[row - 1]["rounds"].keys():
+            if str(month) in datas[row - 1]["rounds"]:
                 # assign rounds to each cell
                 for r in range(len(datas[row - 1]["rounds"][str(month)])):
                     cell_val = datas[row - 1]["rounds"][str(month)][r]
@@ -145,10 +145,7 @@ def format_date(date: str, with_year: bool = False) -> str:
         date_format += " %Y"
     # There are some legacy campaigns which have rounds without started_at and ended_at date(None)
     # This check(if date is None) helps to avoid to format a None date
-    if date is None:
-        formatted_date = ""
-    else:
-        formatted_date = dt.date.fromisoformat(date).strftime(date_format)
+    formatted_date = "" if date is None else dt.date.fromisoformat(date).strftime(date_format)
     return formatted_date
 
 
@@ -162,7 +159,7 @@ def polio_vaccines(vaccine: str) -> Optional[str]:
             None when the color vaccine doesn't exist or the matching color when the vaccine exists
     """
     vaccine_color = {"nOPV2": "00b0f0", "mOPV2": "66ff66", "bOPV": "ffff00", "nOPV2 & bOPV": "b04ccf"}
-    if vaccine not in vaccine_color.keys():
+    if vaccine not in vaccine_color:
         return None
 
     return vaccine_color[vaccine]

@@ -113,9 +113,8 @@ def validate_rounds_and_campaign(data, current_user=None, force_rounds=True, for
             if force_rounds:
                 raise forms.ValidationError("Couldn't find any rounds.") from None
 
-    if current_user and new_campaign:
-        if not current_user.iaso_profile.account == new_campaign.account:
-            raise forms.ValidationError("The selected account must be the same as the user's account.")
+    if current_user and new_campaign and not current_user.iaso_profile.account == new_campaign.account:
+        raise forms.ValidationError("The selected account must be the same as the user's account.")
 
     return data
 
@@ -186,7 +185,7 @@ class NestedVaccinePreAlertSerializerForPatch(NestedVaccinePreAlertSerializerFor
 
     def validate(self, attrs: Any) -> Any:
         # at least one of the other fields must be present
-        if not any(key in attrs.keys() for key in NestedVaccinePreAlertSerializerForPost.Meta.fields):
+        if not any(key in attrs for key in NestedVaccinePreAlertSerializerForPost.Meta.fields):
             raise serializers.ValidationError("At least one of the fields must be present.")
 
         validated_data = super().validate(attrs)
@@ -205,7 +204,7 @@ class NestedVaccinePreAlertSerializerForPatch(NestedVaccinePreAlertSerializerFor
 
         # Check if any values are actually different
         is_different = False
-        for key in attrs.keys():
+        for key in attrs:
             if key == "file":
                 # Skip if no new document is being uploaded
                 if not attrs[key]:
@@ -305,7 +304,7 @@ class NestedVaccineArrivalReportSerializerForPatch(NestedVaccineArrivalReportSer
 
     def validate(self, attrs: Any) -> Any:
         # at least one of the other fields must be present
-        if not any(key in attrs.keys() for key in NestedVaccineArrivalReportSerializerForPost.Meta.fields):
+        if not any(key in attrs for key in NestedVaccineArrivalReportSerializerForPost.Meta.fields):
             raise serializers.ValidationError("At least one of the fields must be present.")
 
         validated_data = super().validate(attrs)
@@ -324,7 +323,7 @@ class NestedVaccineArrivalReportSerializerForPatch(NestedVaccineArrivalReportSer
 
         # Check if any values are actually different
         is_different = False
-        for key in attrs.keys():
+        for key in attrs:
             if hasattr(current_obj, key) and getattr(current_obj, key) != attrs[key]:
                 is_different = True
                 break
@@ -379,7 +378,7 @@ class PatchPreAlertSerializer(serializers.Serializer):
             if pre_alert.is_valid():
                 pa = vaccine_request_form.vaccineprealert_set.get(id=item.get("id"))
                 is_different = False
-                for key in item.keys():
+                for key in item:
                     if key == "file":
                         if not item[key]:
                             continue
@@ -453,7 +452,7 @@ class PatchArrivalReportSerializer(serializers.Serializer):
             if arrival_report.is_valid():
                 ar = vaccine_request_form.vaccinearrivalreport_set.get(id=item.get("id"))
                 is_different = False
-                for key in item.keys():
+                for key in item:
                     if hasattr(ar, key) and getattr(ar, key) != item[key]:
                         is_different = True
                         setattr(ar, key, item[key])

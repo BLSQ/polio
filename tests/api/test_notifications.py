@@ -1,3 +1,4 @@
+import contextlib
 import datetime
 import os
 import shutil
@@ -35,10 +36,8 @@ class NotificationImportSerializerTestCase(TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        try:
+        with contextlib.suppress(FileNotFoundError):
             shutil.rmtree(TEST_MEDIA_ROOT)
-        except FileNotFoundError:
-            pass
         super().tearDownClass()
 
     @classmethod
@@ -225,10 +224,8 @@ class NotificationViewSetTestCase(APITestCase):
 
     @classmethod
     def tearDownClass(cls):
-        try:
+        with contextlib.suppress(FileNotFoundError):
             shutil.rmtree(TEST_MEDIA_ROOT)
-        except FileNotFoundError:
-            pass
         super().tearDownClass()
 
     @classmethod
