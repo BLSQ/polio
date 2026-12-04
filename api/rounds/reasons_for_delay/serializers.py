@@ -26,8 +26,8 @@ class ReasonForDelayFieldSerializer(serializers.Field):
         try:
             reason_for_delay = ReasonForDelay.objects.get(key_name=data, account=account)
             return reason_for_delay
-        except ReasonForDelay.DoesNotExist:
-            raise serializers.ValidationError(f"key_name not found: {data}")
+        except ReasonForDelay.DoesNotExist as e:
+            raise serializers.ValidationError(f"key_name not found: {data}") from e
 
 
 class ReasonForDelaySerializer(serializers.ModelSerializer):

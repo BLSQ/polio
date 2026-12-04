@@ -28,7 +28,6 @@ from plugins.polio.models import (
     Round,
     VaccineAuthorization,
 )
-from plugins.polio.models.base import VACCINES_BY_VIRUS, invalid_vaccines_for_virus
 from plugins.polio.preparedness.spreadsheet_manager import (
     Campaign,
 )
@@ -36,6 +35,7 @@ from plugins.polio.services.campaign import (
     delete_old_scopes_after_scope_level_switch,
     remove_out_of_scope_org_units_from_sub_activities,
 )
+from plugins.polio.vaccines import VACCINES_BY_VIRUS, invalid_vaccines_for_virus
 
 
 class CampaignSerializer(serializers.ModelSerializer):
@@ -190,7 +190,7 @@ class CampaignSerializer(serializers.ModelSerializer):
                 source_version_ids = set([ou.version_id for ou in org_units])
                 if len(source_version_ids) != 1:
                     raise serializers.ValidationError("All orgunit should be in the same source version")
-                source_version_id = list(source_version_ids)[0]
+                source_version_id = next(iter(source_version_ids))
             if not scope.group:
                 scope.group = Group.objects.create(name=name, source_version_id=source_version_id)
             else:
@@ -219,7 +219,7 @@ class CampaignSerializer(serializers.ModelSerializer):
                     source_version_ids = set([ou.version_id for ou in org_units])
                     if len(source_version_ids) != 1:
                         raise serializers.ValidationError("All orgunit should be in the same source version")
-                    source_version_id = list(source_version_ids)[0]
+                    source_version_id = next(iter(source_version_ids))
                 scope, _ = round.scopes.get_or_create(vaccine=vaccine)
                 name = f"scope {scope.id} for round {round.number} campaign {campaign.obr_name}" + (
                     f" - {vaccine}" if vaccine else ""
@@ -257,7 +257,7 @@ class CampaignSerializer(serializers.ModelSerializer):
                         obr_name, validated_data["initial_org_unit"], account
                     )
             except OrgUnit.DoesNotExist:
-                raise Custom403Exception("error:Org unit does not exists.")
+                raise Custom403Exception("error:Org unit does not exists.") from None
 
         return campaign
 
@@ -294,7 +294,7 @@ class CampaignSerializer(serializers.ModelSerializer):
                     source_version_ids = set([ou.version_id for ou in org_units])
                     if len(source_version_ids) != 1:
                         raise serializers.ValidationError("All orgunit should be in the same source version")
-                    source_version_id = list(source_version_ids)[0]
+                    source_version_id = next(iter(source_version_ids))
                 if not scope.group:
                     scope.group = Group.objects.create(name=name, source_version_id=source_version_id)
                 else:
@@ -354,7 +354,7 @@ class CampaignSerializer(serializers.ModelSerializer):
                         source_version_ids = set([ou.version_id for ou in org_units])
                         if len(source_version_ids) != 1:
                             raise serializers.ValidationError("All orgunit should be in the same source version")
-                        source_version_id = list(source_version_ids)[0]
+                        source_version_id = next(iter(source_version_ids))
                     name = f"scope for round {round_instance.number} campaign {instance.obr_name}" + (
                         f" - {vaccine}" if vaccine else ""
                     )
@@ -413,7 +413,7 @@ class CampaignSerializer(serializers.ModelSerializer):
                 if vaccine_authorization:
                     check_total_doses_requested(vaccine_authorization[0], nOPV2_rounds, campaign)
             except OrgUnit.DoesNotExist:
-                raise Custom403Exception("error:Org unit does not exists.")
+                raise Custom403Exception("error:Org unit does not exists.") from None
 
         log_campaign_modification(campaign, old_campaign_dump, self.context["request"].user)
         return campaign

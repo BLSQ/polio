@@ -6,7 +6,6 @@ from rest_framework.viewsets import GenericViewSet
 from iaso.api.common import HasPermission
 from iaso.api.config import ConfigSerializer
 from iaso.models.json_config import Config
-from plugins.polio.models.base import DOSES_PER_VIAL_CONFIG_SLUG
 from plugins.polio.permissions import (
     POLIO_CONFIG_PERMISSION,
     POLIO_PERMISSION,
@@ -20,6 +19,7 @@ from plugins.polio.permissions import (
     POLIO_VACCINE_SUPPLY_CHAIN_READ_PERMISSION,
     POLIO_VACCINE_SUPPLY_CHAIN_WRITE_PERMISSION,
 )
+from plugins.polio.vaccines import DOSES_PER_VIAL_CONFIG_SLUG
 
 
 @extend_schema(tags=["Polio - Doses per vial"])

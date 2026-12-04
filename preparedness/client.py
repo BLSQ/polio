@@ -92,7 +92,7 @@ def get_google_config(slug):
     try:
         return Config.objects.get(slug=slug).content
     except Config.DoesNotExist:
-        raise Exception(f"Google Api is not configured, please add config with key {slug}")
+        raise Exception(f"Google Api is not configured, please add config with key {slug}") from None
 
 
 def get_client():

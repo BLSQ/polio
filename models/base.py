@@ -49,117 +49,22 @@ from plugins.polio.preparedness.display_utils import (
 )
 from plugins.polio.preparedness.parser import open_sheet_by_url
 from plugins.polio.preparedness.spread_cache import CachedSpread
+from plugins.polio.vaccines import (
+    DOSES_PER_VIAL_CONFIG_SLUG,
+    INDIVIDUAL_VACCINES,
+    VACCINES,
+    VIRUSES,
+    get_scope_vaccine,
+    normalize_vaccine_for_supply_chain,
+    scope_vaccines_for_individual_vaccine,
+    supply_chain_vaccines_for_scope_vaccine,
+)
 
 
 REGULAR = "regular"
 PREVENTIVE = "is_preventive"
 PLANNED = "is_planned"
 ON_HOLD = "on_hold"
-DOSES_PER_VIAL_CONFIG_SLUG = "vaccine_doses_per_vial"
-
-VIRUSES = [
-    ("PV1", _("PV1")),
-    ("PV2", _("PV2")),
-    ("PV3", _("PV3")),
-    ("cVDPV2", _("cVDPV2")),
-    ("WPV1", _("WPV1")),
-    ("PV1 & cVDPV2", _("PV1 & cVDPV2")),
-    ("cVDPV1 & cVDPV2", _("cVDPV1 & cVDPV2")),
-]
-
-VACCINES = [
-    ("mOPV2", _("mOPV2")),
-    ("nOPV2", _("nOPV2")),
-    ("bOPV", _("bOPV")),
-    ("nOPV2 & bOPV", _("nOPV2 & bOPV")),
-    ("IPV", _("IPV")),
-    ("fIPV", _("fIPV")),
-    ("IPV & bOPV", _("IPV & bOPV")),
-    ("fIPV & bOPV", _("fIPV & bOPV")),
-    ("IPV & nOPV2", _("IPV & nOPV2")),
-    ("fIPV & nOPV2", _("fIPV & nOPV2")),
-    ("IPV & nOPV2 & bOPV", _("IPV & nOPV2 & bOPV")),
-    ("fIPV & nOPV2 & bOPV", _("fIPV & nOPV2 & bOPV")),
-]
-
-INDIVIDUAL_VACCINES = [
-    ("mOPV2", _("mOPV2")),
-    ("nOPV2", _("nOPV2")),
-    ("bOPV", _("bOPV")),
-    ("IPV", _("IPV")),
-]
-
-VACCINES_BY_VIRUS = {
-    "PV1": ["bOPV", "IPV", "fIPV", "IPV & bOPV", "fIPV & bOPV"],
-    "PV3": ["bOPV", "IPV", "fIPV", "IPV & bOPV", "fIPV & bOPV"],
-    "cVDPV2": ["nOPV2", "IPV", "fIPV", "IPV & nOPV2", "fIPV & nOPV2"],
-    "WPV1": ["bOPV", "IPV", "fIPV", "IPV & bOPV", "fIPV & bOPV"],
-    "PV1 & cVDPV2": [
-        "nOPV2",
-        "bOPV",
-        "nOPV2 & bOPV",
-        "IPV",
-        "fIPV",
-        "IPV & nOPV2",
-        "IPV & bOPV",
-        "IPV & nOPV2 & bOPV",
-        "fIPV & nOPV2",
-        "fIPV & bOPV",
-        "fIPV & nOPV2 & bOPV",
-    ],
-    "cVDPV1 & cVDPV2": [
-        "nOPV2",
-        "bOPV",
-        "nOPV2 & bOPV",
-        "IPV",
-        "fIPV",
-        "IPV & nOPV2",
-        "IPV & bOPV",
-        "IPV & nOPV2 & bOPV",
-        "fIPV & nOPV2",
-        "fIPV & bOPV",
-        "fIPV & nOPV2 & bOPV",
-    ],
-}
-
-
-SUPPLY_CHAIN_VACCINE_ALIASES = {"fIPV": "IPV"}
-
-
-def invalid_vaccines_for_virus(virus, vaccines):
-    allowed_vaccines = VACCINES_BY_VIRUS.get(virus)
-    if not virus or allowed_vaccines is None:
-        return []
-    return sorted(vaccine for vaccine in vaccines if vaccine not in allowed_vaccines)
-
-
-def normalize_vaccine_for_supply_chain(vaccine):
-    return SUPPLY_CHAIN_VACCINE_ALIASES.get(vaccine, vaccine)
-
-
-def scope_vaccines_for_individual_vaccine(vaccine):
-    """Every VACCINES value whose vaccines include `vaccine`, once fIPV is read as IPV."""
-    matching_values = []
-    for value, _label in VACCINES:
-        tokens = {normalize_vaccine_for_supply_chain(token.strip()) for token in value.split("&")}
-        if vaccine in tokens:
-            matching_values.append(value)
-    return matching_values
-
-
-def supply_chain_vaccines_for_scope_vaccine(scope_vaccine):
-    if not scope_vaccine:
-        return []
-    return sorted(
-        {normalize_vaccine_for_supply_chain(token.strip()) for token in scope_vaccine.split("&") if token.strip()}
-    )
-
-
-DOSES_PER_VIAL = {
-    "mOPV2": 20,
-    "nOPV2": 50,
-    "bOPV": 20,
-}
 
 LANGUAGES = [
     ("FR", "Français"),
@@ -252,6 +157,9 @@ class RoundScope(models.Model):
         unique_together = [("round", "vaccine")]
         ordering = ["round", "vaccine"]
 
+    def __str__(self) -> str:
+        return f"{self.round} - {self.vaccine or 'All vaccines'}"
+
 
 def make_group_campaign_scope():
     return Group.objects.create(name="hidden campaignScope")
@@ -273,6 +181,9 @@ class CampaignScope(models.Model):
         unique_together = [("campaign", "vaccine")]
         ordering = ["campaign", "vaccine"]
 
+    def __str__(self) -> str:
+        return f"{self.campaign} - {self.vaccine or 'All vaccines'}"
+
 
 class RoundDateHistoryEntryQuerySet(models.QuerySet):
     def filter_for_user(self, user: Union[User, AnonymousUser]):
@@ -283,7 +194,6 @@ class RoundDateHistoryEntryQuerySet(models.QuerySet):
 
 
 class RoundDateHistoryEntry(models.Model):
-    objects = RoundDateHistoryEntryQuerySet.as_manager()
     previous_started_at = models.DateField(null=True, blank=True)
     previous_ended_at = models.DateField(null=True, blank=True)
     started_at = models.DateField(null=True, blank=True)
@@ -305,12 +215,14 @@ class RoundDateHistoryEntry(models.Model):
     modified_by = models.ForeignKey("auth.User", on_delete=models.PROTECT, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    objects = RoundDateHistoryEntryQuerySet.as_manager()
+
     def __str__(self):
         if not self.round_id:
             return f"Round date history {self.pk}"
         round_label = format_round_campaign_obr_name(self.round, empty="?")
         number = self.round.number if self.round.number is not None else "?"
-        return f"{round_label} – Round {number} ({self.created_at:%Y-%m-%d})"
+        return f"{round_label} - Round {number} ({self.created_at:%Y-%m-%d})"
 
 
 class ReasonForDelay(SoftDeletableModel):
@@ -385,7 +297,7 @@ class RoundQuerySet(models.QuerySet):
         for requested_vaccine in requested_vaccines[1:]:
             scope_vaccines &= set(scope_vaccines_for_individual_vaccine(requested_vaccine))
         return (
-            self.select_related("campaign")
+            self.select_related("campaign__country")
             .prefetch_related("scopes", "campaign__scopes")
             .filter(
                 (Q(campaign__separate_scopes_per_round=False) & Q(campaign__scopes__vaccine__in=scope_vaccines))
@@ -415,6 +327,9 @@ class SubActivityScope(models.Model):
     subactivity = models.ForeignKey("SubActivity", on_delete=models.CASCADE, related_name="scopes")
 
     vaccine = models.CharField(max_length=30, choices=VACCINES, blank=True)
+
+    def __str__(self) -> str:
+        return f"{self.subactivity} - {self.vaccine or 'All vaccines'}"
 
 
 AGE_UNITS = [
@@ -464,18 +379,6 @@ class SubActivity(models.Model):
 
 
 class Round(models.Model):
-    class Meta:
-        ordering = ["number", "started_at"]
-        constraints = [
-            models.CheckConstraint(
-                name="round_planned_requires_population_data",
-                check=Q(
-                    Q(is_planned=False)
-                    | (Q(target_population__isnull=False) & Q(percentage_covered_target_population__isnull=False))
-                ),
-            )
-        ]
-
     # With the current situation/UI, all rounds must have a start date. However, there might be legacy campaigns/rounds
     # floating around in production, and therefore consumer code must assume that this field might be NULL
     started_at = models.DateField(null=True, blank=True)
@@ -530,11 +433,23 @@ class Round(models.Model):
 
     objects = models.Manager.from_queryset(RoundQuerySet)()
 
+    class Meta:
+        ordering = ["number", "started_at"]
+        constraints = [
+            models.CheckConstraint(
+                name="round_planned_requires_population_data",
+                check=Q(
+                    Q(is_planned=False)
+                    | (Q(target_population__isnull=False) & Q(percentage_covered_target_population__isnull=False))
+                ),
+            )
+        ]
+
     def __str__(self):
         if self.number is not None:
             obr_name = format_round_campaign_obr_name(self, empty=None)
             if obr_name:
-                return f"{obr_name} – Round {self.number}"
+                return f"{obr_name} - Round {self.number}"
         return f"Round {self.pk}"
 
     def delete(self, *args, **kwargs):
@@ -1038,7 +953,7 @@ class Campaign(SoftDeletableModel):
         started_rounds = self.rounds.filter(started_at__lte=reference_date)
         return started_rounds.count() > 0
 
-    def find_rounds_with_date(self, date_type="start", round_number=None):
+    def find_rounds_with_date(self, date_type="start", round_number=None) -> QuerySet[Round]:
         rounds = self.rounds.all()
         if round_number is not None:
             rounds = rounds.filter(number=round_number)
@@ -1046,6 +961,7 @@ class Campaign(SoftDeletableModel):
             return rounds.exclude(started_at=None).order_by("-started_at")
         if date_type == "end":
             return rounds.exclude(ended_at=None).order_by("-ended_at")
+        return rounds.none()
 
     def find_last_round_with_date(self, date_type="start", round_number=None):
         return self.find_rounds_with_date(date_type, round_number).first()
@@ -1210,7 +1126,7 @@ class Campaign(SoftDeletableModel):
     def split_combined_vaccines(vaccines):
         single_vaccines = set()
         for vaccine in vaccines:
-            single_vaccines.update(token.strip() for token in vaccine.split("&") if token.strip())
+            single_vaccines.update(get_scope_vaccine(vaccine).tokens)
         return single_vaccines
 
     def update_geojson_field(self):
@@ -1329,6 +1245,9 @@ class SpreadSheetImport(models.Model):
     url = models.URLField()
     content = models.JSONField()
     spread_id = models.CharField(max_length=60, db_index=True)
+
+    def __str__(self) -> str:
+        return f"{self.spread_id} - {self.created_at:%Y-%m-%d %H:%M}"
 
     @staticmethod
     def create_for_url(spreadsheet_url: str):
@@ -1587,6 +1506,16 @@ class VaccineArrivalReport(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        indexes = [
+            models.Index(fields=["request_form", "arrival_report_date"]),  # Frequently queried together
+            models.Index(fields=["po_number"]),  # Unique field that's queried
+            models.Index(fields=["doses_received"]),  # Used in aggregations
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.request_form} - {self.arrival_report_date}"
+
     def save(self, *args, **kwargs):
         if self.doses_shipped is None:
             self.vials_shipped = None
@@ -1599,13 +1528,6 @@ class VaccineArrivalReport(models.Model):
             self.vials_received = math.ceil(self.doses_received / self.doses_per_vial)
 
         super().save(*args, **kwargs)
-
-    class Meta:
-        indexes = [
-            models.Index(fields=["request_form", "arrival_report_date"]),  # Frequently queried together
-            models.Index(fields=["po_number"]),  # Unique field that's queried
-            models.Index(fields=["doses_received"]),  # Used in aggregations
-        ]
 
 
 class VaccineStockQuerySet(models.QuerySet):
@@ -1631,7 +1553,6 @@ class VaccineStockQuerySet(models.QuerySet):
 
 
 class VaccineStock(models.Model):
-    objects = models.Manager.from_queryset(VaccineStockQuerySet)()
     MANAGEMENT_DAYS_OPEN = 7
     account = models.ForeignKey("iaso.account", on_delete=models.CASCADE, related_name="vaccine_stocks")
     country = models.ForeignKey(
@@ -1643,6 +1564,8 @@ class VaccineStock(models.Model):
         help_text="Unique (Country, Vaccine) pair",
     )
     vaccine = models.CharField(max_length=30, choices=INDIVIDUAL_VACCINES)
+
+    objects = models.Manager.from_queryset(VaccineStockQuerySet)()
 
     class Meta:
         unique_together = ("country", "vaccine")
@@ -1692,6 +1615,9 @@ class VaccineStockHistory(models.Model):
 
     class Meta:
         unique_together = ("round", "vaccine_stock")
+
+    def __str__(self) -> str:
+        return f"{self.vaccine_stock} - {self.round}"
 
 
 # Form A
@@ -2033,7 +1959,7 @@ class NotificationImport(ModelWithFile):
         try:
             df = pd.read_excel(file, keep_default_na=False)
         except Exception as err:
-            raise ValueError(f"Invalid Excel file {file}.")
+            raise ValueError(f"Invalid Excel file {file}.") from err
 
         # Normalize xlsx header's names.
         df.rename(columns=lambda name: name.upper().strip().replace(" ", "_"), inplace=True)
@@ -2070,7 +1996,7 @@ class NotificationImport(ModelWithFile):
             )
         )
 
-        for idx, row in df.iterrows():
+        for _idx, row in df.iterrows():
             # Remove columns not in expected column names.
             row_data_as_dict = {
                 k: v for k, v in row.to_dict().items() if k in list(self.EXPECTED_XLSX_COL_NAMES.keys())

@@ -95,6 +95,7 @@ def make_find_orgunit_for_campaign(cs):
             return find_orgunit_in_cache(regions_cache, region, district)
         if country and not pd.isna(country):
             return find_orgunit_in_cache(countries_cache, country)
+        return None
 
     return find_orgunit
 

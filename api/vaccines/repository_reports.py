@@ -11,7 +11,7 @@ from rest_framework.viewsets import GenericViewSet
 
 from iaso.api.common import Paginator
 from plugins.polio.models import DestructionReport, IncidentReport, VaccineStock
-from plugins.polio.models.base import supply_chain_vaccines_for_scope_vaccine
+from plugins.polio.vaccines import supply_chain_vaccines_for_scope_vaccine
 
 
 class VaccineReportingFilterBackend(filters.BaseFilterBackend):
@@ -30,7 +30,7 @@ class VaccineReportingFilterBackend(filters.BaseFilterBackend):
                 country_block_ids = [int(id) for id in country_block.split(",")]
                 queryset = queryset.filter(country__groups__in=country_block_ids).distinct()
             except ValueError:
-                raise ValidationError("country_block must be a comma-separated list of integers")
+                raise ValidationError("country_block must be a comma-separated list of integers") from None
 
         # Filter by country (multi)
         countries = request.query_params.get("countries", None)
@@ -39,7 +39,7 @@ class VaccineReportingFilterBackend(filters.BaseFilterBackend):
                 country_ids = [int(id) for id in countries.split(",")]
                 queryset = queryset.filter(country__id__in=country_ids)
             except ValueError:
-                raise ValidationError("countries must be a comma-separated list of integers")
+                raise ValidationError("countries must be a comma-separated list of integers") from None
 
         # Filter by file type — use Exists() to avoid row multiplication and DISTINCT
         file_type = request.query_params.get("file_type", None)
@@ -62,7 +62,7 @@ class VaccineReportingFilterBackend(filters.BaseFilterBackend):
                         Exists(DestructionReport.objects.filter(vaccine_stock_id=OuterRef("pk")))
                     )
             except ValueError:
-                raise ValidationError("file_type must be a comma-separated list of strings")
+                raise ValidationError("file_type must be a comma-separated list of strings") from None
 
         return queryset
 

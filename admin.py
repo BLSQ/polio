@@ -321,7 +321,29 @@ class VaccinePreAlertAdminInline(admin.TabularInline):
 class VaccineRequestAdminForm(forms.ModelForm):
     class Meta:
         model = VaccineRequestForm
-        fields = "__all__"
+        fields = [
+            "deleted_at",
+            "md5",
+            "file_last_scan",
+            "file_scan_status",
+            "file",
+            "campaign",
+            "vaccine_type",
+            "rounds",
+            "date_vrf_signature",
+            "date_vrf_reception",
+            "date_dg_approval",
+            "quantities_ordered_in_doses",
+            "vrf_type",
+            "wastage_rate_used_on_vrf",
+            "date_vrf_submission_to_orpg",
+            "quantities_approved_by_orpg_in_doses",
+            "date_rrt_orpg_approval",
+            "date_vrf_submitted_to_dg",
+            "quantities_approved_by_dg_in_doses",
+            "comment",
+            "target_population",
+        ]
 
     def clean(self):
         cleaned_data = super().clean()

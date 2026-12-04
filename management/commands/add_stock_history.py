@@ -5,12 +5,9 @@ from django.core.management.base import BaseCommand
 from django.db.models import Q
 
 from plugins.polio.models import Round, VaccineStock
-from plugins.polio.models.base import (
-    INDIVIDUAL_VACCINES,
-    VaccineStockHistory,
-    scope_vaccines_for_individual_vaccine,
-)
+from plugins.polio.models.base import VaccineStockHistory
 from plugins.polio.tasks.archive_vaccine_stock_for_rounds import archive_stock_for_round
+from plugins.polio.vaccines import INDIVIDUAL_VACCINES, scope_vaccines_for_individual_vaccine
 
 
 logger = getLogger(__name__)

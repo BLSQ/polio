@@ -66,6 +66,7 @@ def handle_none_and_country(item, ordering):
     if ordering != "date":
         item_value = item.get(ordering)
         return item_value if item_value is not None else float("inf")
+    return None
 
 
 class VaccineAuthorizationSerializer(serializers.ModelSerializer):

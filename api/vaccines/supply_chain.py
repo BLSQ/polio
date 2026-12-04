@@ -75,7 +75,7 @@ def validate_rounds_and_campaign(data, current_user=None, force_rounds=True, for
             data["campaign"] = new_campaign
     except Campaign.DoesNotExist:
         if force_campaign:
-            raise forms.ValidationError(f"No campaign with obr_name {campaign_obr_name} found.")
+            raise forms.ValidationError(f"No campaign with obr_name {campaign_obr_name} found.") from None
 
     if isinstance(rounds_data, list):
         new_rounds = []
@@ -87,9 +87,13 @@ def validate_rounds_and_campaign(data, current_user=None, force_rounds=True, for
                         raise forms.ValidationError("Rounds without scope are not allowed")
                     new_rounds.append(round_obj)
                 except Round.MultipleObjectsReturned:
-                    raise forms.ValidationError(f"Multiple rounds with number {round['number']} found in the campaign.")
+                    raise forms.ValidationError(
+                        f"Multiple rounds with number {round['number']} found in the campaign."
+                    ) from None
                 except Round.DoesNotExist:
-                    raise forms.ValidationError(f"No round with number {round['number']} found in the campaign.")
+                    raise forms.ValidationError(
+                        f"No round with number {round['number']} found in the campaign."
+                    ) from None
             elif hasattr(round, "campaign") and round.campaign != new_campaign:
                 raise forms.ValidationError("Each round's campaign must be the same as the form's campaign.")
             elif not round.actual_scopes:
@@ -107,7 +111,7 @@ def validate_rounds_and_campaign(data, current_user=None, force_rounds=True, for
             data["rounds"] = new_rounds
         except AttributeError:
             if force_rounds:
-                raise forms.ValidationError("Couldn't find any rounds.")
+                raise forms.ValidationError("Couldn't find any rounds.") from None
 
     if current_user and new_campaign:
         if not current_user.iaso_profile.account == new_campaign.account:
@@ -174,7 +178,8 @@ class NestedVaccinePreAlertSerializerForPatch(NestedVaccinePreAlertSerializerFor
     can_edit = serializers.SerializerMethodField()
 
     class Meta(NestedVaccinePreAlertSerializerForPost.Meta):
-        fields = NestedVaccinePreAlertSerializerForPost.Meta.fields + [
+        fields = [
+            *NestedVaccinePreAlertSerializerForPost.Meta.fields,
             "id",
             "can_edit",
         ]
@@ -292,7 +297,8 @@ class NestedVaccineArrivalReportSerializerForPatch(NestedVaccineArrivalReportSer
     can_edit = serializers.SerializerMethodField()
 
     class Meta(NestedVaccineArrivalReportSerializerForPost.Meta):
-        fields = NestedVaccineArrivalReportSerializerForPost.Meta.fields + [
+        fields = [
+            *NestedVaccineArrivalReportSerializerForPost.Meta.fields,
             "id",
             "can_edit",
         ]
@@ -405,7 +411,7 @@ class PatchPreAlertSerializer(serializers.Serializer):
                         try:
                             pa.save()
                         except IntegrityError:
-                            raise serializers.ValidationError({"po_number": [DUPLICATE_PRE_ALERT_PO_NUMBER]})
+                            raise serializers.ValidationError({"po_number": [DUPLICATE_PRE_ALERT_PO_NUMBER]}) from None
                     else:
                         raise serializers.ValidationError(
                             {"detail": f"You are not allowed to edit the pre-alert with id {pa.id}"}
@@ -463,7 +469,9 @@ class PatchArrivalReportSerializer(serializers.Serializer):
                         try:
                             ar.save()
                         except IntegrityError:
-                            raise serializers.ValidationError({"po_number": [DUPLICATE_ARRIVAL_REPORT_PO_NUMBER]})
+                            raise serializers.ValidationError(
+                                {"po_number": [DUPLICATE_ARRIVAL_REPORT_PO_NUMBER]}
+                            ) from None
                     else:
                         raise serializers.ValidationError(
                             {"detail": f"You are not allowed to edit the arrival report with id {ar.id}"}
@@ -519,7 +527,7 @@ class VaccineRequestFormPostSerializer(ModelWithFileSerializer):
                 rounds = parse_comma_separated_numeric_values(data["rounds"], "rounds")
                 data["rounds"] = [{"number": num} for num in rounds]
             except Exception as e:
-                raise serializers.ValidationError(f"Invalid rounds data: {e}")
+                raise serializers.ValidationError(f"Invalid rounds data: {e}") from e
         return super().to_internal_value(data)
 
     def __init__(self, *args, **kwargs):
