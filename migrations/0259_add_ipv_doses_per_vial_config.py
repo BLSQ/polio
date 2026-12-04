@@ -13,7 +13,7 @@ def add_ipv_presentations(apps, schema_editor):
         content = config.content or {}
         if VACCINE in content:
             continue
-        content[VACCINE] = list(PRESENTATIONS)
+        content[VACCINE] = PRESENTATIONS
         config.content = content
         config.save()
 
@@ -25,5 +25,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.RunPython(add_ipv_presentations, migrations.RunPython.noop),
+        migrations.RunPython(add_ipv_presentations, migrations.RunPython.noop, elidable=True),
     ]
