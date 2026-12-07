@@ -1,7 +1,9 @@
-from dataclasses import dataclass
-from typing import Optional
+from __future__ import annotations
 
-from django.utils.translation import gettext as _
+from dataclasses import dataclass
+
+from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 DOSES_PER_VIAL_CONFIG_SLUG = "vaccine_doses_per_vial"
@@ -36,36 +38,71 @@ VIRUSES = [
 ]
 
 
-@dataclass(frozen=True)
-class Vaccine:
-    """One individual vaccine: what a vial actually holds."""
+class Vaccine(models.TextChoices):
+    """One individual vaccine: what a vial actually holds.
 
-    name: str
-    stocked_as: Optional["Vaccine"] = None
+    A member is the string stored in the DB and sent to the API (`Vaccine.IPV == "IPV"`),
+    and `Vaccine("IPV")` parses a stored string.
+    """
+
+    MOPV2 = "mOPV2", _("mOPV2")
+    NOPV2 = "nOPV2", _("nOPV2")
+    BOPV = "bOPV", _("bOPV")
+    IPV = "IPV", _("IPV")
+    FIPV = "fIPV", _("fIPV")
 
     @property
-    def stock_vaccine(self) -> "Vaccine":
-        return self.stocked_as or self
+    def stock_vaccine(self) -> Vaccine:
+        """The vaccine whose stock is used: fIPV is administered from IPV vials."""
+        return Vaccine.IPV if self is Vaccine.FIPV else self
+
+    @property
+    def has_own_stock(self) -> bool:
+        """Whether stocks and VRFs can hold this vaccine."""
+        return self.stock_vaccine is self
+
+    @classmethod
+    def stock_vaccines(cls) -> list[Vaccine]:
+        """The vaccines a stock or a VRF can hold: every vaccine except fIPV."""
+        return [vaccine for vaccine in cls if vaccine.has_own_stock]
+
+    @classmethod
+    def stock_choices(cls) -> list[tuple[str, str]]:
+        """Field choices for stocks and VRFs."""
+        return [(vaccine.value, vaccine.label) for vaccine in cls.stock_vaccines()]
 
 
-# Individual vaccines
-MOPV2 = Vaccine("mOPV2")
-NOPV2 = Vaccine("nOPV2")
-BOPV = Vaccine("bOPV")
-IPV = Vaccine("IPV")
-FIPV = Vaccine("fIPV", stocked_as=IPV)
+# Module-level aliases, kept until the rest of this module moves to the enums.
+MOPV2 = Vaccine.MOPV2
+NOPV2 = Vaccine.NOPV2
+BOPV = Vaccine.BOPV
+IPV = Vaccine.IPV
+FIPV = Vaccine.FIPV
 
-INDIVIDUAL = (MOPV2, NOPV2, BOPV, IPV, FIPV)
+INDIVIDUAL = tuple(Vaccine)
 
-VACCINE_BY_NAME = {vaccine.name: vaccine for vaccine in INDIVIDUAL}
+VACCINE_BY_NAME: dict[str, Vaccine] = {vaccine.value: vaccine for vaccine in Vaccine}
 
 
-def as_vaccine(vaccine) -> Vaccine:
-    """A Vaccine for whatever a caller holds: an object, a known name, or a legacy token."""
-    if isinstance(vaccine, Vaccine):
-        return vaccine
-    known = VACCINE_BY_NAME.get(vaccine)
-    return known if known is not None else Vaccine(vaccine)
+# `Vaccine | str` below: a Vaccine, or the raw string of a legacy token that matches no
+# Vaccine. The `str` side goes away once parsing is strict.
+def as_vaccine(vaccine: Vaccine | str) -> Vaccine | str:
+    """A Vaccine for a member or a known stored value.
+
+    An unknown token is returned unchanged rather than raising, so legacy rows still
+    parse. Strict parsing is a separate change.
+    """
+    return VACCINE_BY_NAME.get(vaccine, vaccine)
+
+
+def _stock_vaccine_of(vaccine: Vaccine | str) -> Vaccine | str:
+    """`vaccine.stock_vaccine`, or the token itself for an unknown legacy token."""
+    return vaccine.stock_vaccine if isinstance(vaccine, Vaccine) else vaccine
+
+
+def _value_of(vaccine: Vaccine | str) -> str:
+    """The stored string of a Vaccine, or the token itself for an unknown legacy token."""
+    return vaccine.value if isinstance(vaccine, Vaccine) else vaccine
 
 
 @dataclass(frozen=True)
@@ -81,16 +118,16 @@ class ScopeVaccine:
 
     @property
     def tokens(self) -> tuple[str, ...]:
-        return tuple(vaccine.name for vaccine in self.vaccines)
+        return tuple(_value_of(vaccine) for vaccine in self.vaccines)
 
     @property
     def stock_vaccines(self) -> tuple[Vaccine, ...]:
         """The vaccines Supply Chain holds for this scope, deduplicated: fIPV counts as IPV."""
-        return tuple(dict.fromkeys(vaccine.stock_vaccine for vaccine in self.vaccines))
+        return tuple(dict.fromkeys(_stock_vaccine_of(vaccine) for vaccine in self.vaccines))
 
     @property
     def supply_chain_vaccines(self) -> tuple[str, ...]:
-        return tuple(vaccine.name for vaccine in self.stock_vaccines)
+        return tuple(_value_of(vaccine) for vaccine in self.stock_vaccines)
 
     def covers(self, vaccine) -> bool:
         """Whether Supply Chain reads this scope for `vaccine`."""
@@ -161,12 +198,7 @@ RESPONSE_SCOPES_BY_VIRUS = {
 
 VACCINES = [(scope_vaccine.value, label) for scope_vaccine, label in VACCINE_CHOICES]
 
-INDIVIDUAL_VACCINES = [
-    (MOPV2.name, _("mOPV2")),
-    (NOPV2.name, _("nOPV2")),
-    (BOPV.name, _("bOPV")),
-    (IPV.name, _("IPV")),
-]
+INDIVIDUAL_VACCINES = Vaccine.stock_choices()
 
 VACCINES_BY_VIRUS = {
     virus: [scope_vaccine.value for scope_vaccine in scope_vaccines]
@@ -174,7 +206,7 @@ VACCINES_BY_VIRUS = {
 }
 
 SUPPLY_CHAIN_VACCINE_ALIASES = {
-    vaccine.name: vaccine.stock_vaccine.name for vaccine in INDIVIDUAL if vaccine.stocked_as
+    vaccine.value: vaccine.stock_vaccine.value for vaccine in Vaccine if not vaccine.has_own_stock
 }
 
 SCOPE_VACCINES = {scope_vaccine.value: scope_vaccine for scope_vaccine, _label in VACCINE_CHOICES}
@@ -200,7 +232,7 @@ def invalid_vaccines_for_virus(virus, vaccines):
 
 
 def normalize_vaccine_for_supply_chain(vaccine):
-    return as_vaccine(vaccine).stock_vaccine.name
+    return _value_of(_stock_vaccine_of(as_vaccine(vaccine)))
 
 
 def scope_vaccines_for_individual_vaccine(vaccine):
@@ -212,10 +244,3 @@ def supply_chain_vaccines_for_scope_vaccine(scope_vaccine):
     if not scope_vaccine:
         return []
     return sorted(get_scope_vaccine(scope_vaccine).supply_chain_vaccines)
-
-
-DOSES_PER_VIAL = {
-    MOPV2.name: 20,
-    NOPV2.name: 50,
-    BOPV.name: 20,
-}
