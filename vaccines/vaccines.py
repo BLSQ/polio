@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from django.utils.translation import gettext_lazy as _
@@ -110,6 +111,11 @@ def get_vaccine(value: str) -> Vaccine:
         raise ValueError(f"Unknown vaccine: {value!r}") from None
 
 
+def find_vaccine(value: str | None) -> Vaccine | None:
+    """`get_vaccine` for inputs that may be unknown, like API parameters: None instead of raising."""
+    return _VACCINE_BY_VALUE.get(value or "")
+
+
 def single_vaccines() -> list[Vaccine]:
     """The values that aren't combinations, fIPV included."""
     return [vaccine for vaccine in ALL_VACCINES if not vaccine.is_combination]
@@ -124,6 +130,15 @@ def using_stock_of(vaccine: Vaccine) -> list[Vaccine]:
     """Every value that draws on `vaccine`'s stock. Empty for fIPV and for a combination,
     which have no stock."""
     return [value for value in ALL_VACCINES if value.uses_stock_of(vaccine)]
+
+
+def using_all_stocks_of(stocks: Iterable[Vaccine]) -> list[Vaccine]:
+    """Every value that draws on each of `stocks`: (IPV, nOPV2) -> IPV & nOPV2, fIPV & nOPV2, …
+    Empty when no stock is given, or when one of them has no stock (fIPV, a combination)."""
+    stocks = set(stocks)
+    if not stocks:
+        return []
+    return [value for value in ALL_VACCINES if stocks <= set(value.supplied_by)]
 
 
 # Field choices: scopes and country plans

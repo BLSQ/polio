@@ -95,6 +95,11 @@ def get_virus(value: str) -> Virus:
         raise ValueError(f"Unknown virus: {value!r}") from None
 
 
+def find_virus(value: str | None) -> Virus | None:
+    """`get_virus` for inputs that may be unknown, like legacy rows: None instead of raising."""
+    return _VIRUS_BY_VALUE.get(value or "")
+
+
 # Field choices: Campaign.virus
 VIRUSES = [(virus.value, virus.label) for virus in ALL_VIRUSES]
 

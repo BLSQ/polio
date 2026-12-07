@@ -4,25 +4,34 @@ from collections.abc import Iterable
 
 from django.core.exceptions import ValidationError
 
-from plugins.polio.vaccines.vaccines import Vaccine, get_vaccine, using_stock_of
-from plugins.polio.vaccines.viruses import VACCINES_BY_VIRUS, Virus, get_virus
+from plugins.polio.vaccines.vaccines import ALL_VACCINES, Vaccine, find_vaccine, get_vaccine, using_stock_of
+from plugins.polio.vaccines.viruses import VACCINES_BY_VIRUS, Virus, find_virus
 
 
 DOSES_PER_VIAL_CONFIG_SLUG = "vaccine_doses_per_vial"
 
 
-def _known_vaccine(value: str) -> Vaccine | None:
-    try:
-        return get_vaccine(value)
-    except ValueError:
-        return None
+def individual_vaccines(values: Iterable[str | None]) -> list[Vaccine]:
+    """The single vaccines given by stored scope values, fIPV kept as fIPV:
+    ["fIPV & nOPV2", "nOPV2"] -> [nOPV2, fIPV]. No duplicates, in ALL_VACCINES order.
+    Blank values are skipped; an unknown value raises ValueError."""
+    return _in_all_vaccines_order(single for vaccine in _parse(values) for single in vaccine.singles)
 
 
-def _known_virus(value: str) -> Virus | None:
-    try:
-        return get_virus(value)
-    except ValueError:
-        return None
+def stocks_used_by(values: Iterable[str | None]) -> list[Vaccine]:
+    """The stocks stored scope values draw on, fIPV counted as IPV: ["fIPV & nOPV2"] -> [nOPV2, IPV].
+    Never a combination or fIPV. No duplicates, in ALL_VACCINES order.
+    Blank values are skipped; an unknown value raises ValueError."""
+    return _in_all_vaccines_order(stock for vaccine in _parse(values) for stock in vaccine.supplied_by)
+
+
+def _parse(values: Iterable[str | None]) -> list[Vaccine]:
+    return [get_vaccine(value) for value in values if value]
+
+
+def _in_all_vaccines_order(vaccines: Iterable[Vaccine]) -> list[Vaccine]:
+    found = set(vaccines)
+    return [vaccine for vaccine in ALL_VACCINES if vaccine in found]
 
 
 def validate_scope_vaccines(virus: str | None, new_values: Iterable[str]) -> None:
@@ -31,11 +40,11 @@ def validate_scope_vaccines(virus: str | None, new_values: Iterable[str]) -> Non
     No restriction when the virus is blank, unrestricted (PV2) or unknown (legacy rows).
     Blank values are skipped; a value that isn't a known vaccine is reported as invalid.
     """
-    known_virus = _known_virus(virus or "")
+    known_virus = find_virus(virus)
     if known_virus is None or not known_virus.is_restricted:
         return
     invalid_values = sorted(
-        value for value in set(new_values) if value and not _is_allowed(known_virus, _known_vaccine(value))
+        value for value in set(new_values) if value and not _is_allowed(known_virus, find_vaccine(value))
     )
     if invalid_values:
         allowed_values = ", ".join(vaccine.value for vaccine in known_virus.allowed_vaccines)
@@ -65,7 +74,7 @@ def as_vaccine(vaccine: Vaccine | str) -> Vaccine | str:
     """The Vaccine for a Vaccine or a stored value, or the value unchanged if it matches none."""
     if isinstance(vaccine, Vaccine):
         return vaccine
-    return _known_vaccine(vaccine) or vaccine
+    return find_vaccine(vaccine) or vaccine
 
 
 def _singles_of(value: str | None) -> tuple[Vaccine | str, ...]:

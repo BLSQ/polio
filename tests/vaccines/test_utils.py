@@ -5,9 +5,11 @@ from plugins.polio.vaccines import vaccines as v
 from plugins.polio.vaccines.utils import (
     as_vaccine,
     component_values,
+    individual_vaccines,
     invalid_vaccines_for_virus,
     normalize_vaccine_for_supply_chain,
     scope_vaccines_for_individual_vaccine,
+    stocks_used_by,
     supply_chain_vaccines_for_scope_vaccine,
     validate_scope_vaccines,
 )
@@ -42,6 +44,65 @@ EVERYTHING_BUT_MOPV2 = [
     "fIPV & bOPV",
     "fIPV & nOPV2 & bOPV",
 ]
+
+
+class IndividualVaccinesTestCase(SimpleTestCase):
+    """The single vaccines given by stored scope values, fIPV kept as fIPV. Strict: an unknown value raises."""
+
+    def test_singles_of_each_value(self):
+        for vaccine in v.ALL_VACCINES:
+            with self.subTest(vaccine=vaccine.value):
+                expected = sorted(vaccine.singles, key=v.ALL_VACCINES.index)
+                self.assertEqual(expected, individual_vaccines([vaccine.value]))
+
+    def test_several_values_without_duplicates_in_all_vaccines_order(self):
+        received = individual_vaccines(["fIPV & nOPV2", "IPV", "nOPV2 & bOPV", "nOPV2"])
+        self.assertEqual([v.NOPV2, v.BOPV, v.IPV, v.FIPV], received)
+
+    def test_fipv_is_not_read_as_ipv(self):
+        self.assertEqual([v.BOPV, v.FIPV], individual_vaccines(["fIPV & bOPV"]))
+
+    def test_blank_values_are_skipped(self):
+        self.assertEqual([v.BOPV], individual_vaccines(["", None, "bOPV", ""]))
+        self.assertEqual([], individual_vaccines(["", None]))
+        self.assertEqual([], individual_vaccines([]))
+
+    def test_an_unknown_value_raises(self):
+        for value in ["XYZ", "mOPV2 & bOPV", "nOPV2&bOPV", "&", "ipv"]:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                individual_vaccines(["bOPV", value])
+
+    def test_accepts_any_iterable(self):
+        self.assertEqual([v.MOPV2, v.NOPV2], individual_vaccines(value for value in ["nOPV2", "mOPV2"]))
+        self.assertEqual([v.NOPV2, v.BOPV], individual_vaccines({"nOPV2 & bOPV"}))
+
+
+class StocksUsedByTestCase(SimpleTestCase):
+    """The stocks stored scope values draw on: fIPV counted as IPV, never a combination. Strict."""
+
+    def test_stocks_of_each_value(self):
+        for vaccine, expected_supplied_by in EXPECTED_SUPPLIED_BY.items():
+            with self.subTest(vaccine=vaccine.value):
+                received = stocks_used_by([vaccine.value])
+                self.assertEqual(sorted(expected_supplied_by, key=v.ALL_VACCINES.index), received)
+
+    def test_several_values_without_duplicates_in_all_vaccines_order(self):
+        received = stocks_used_by(["fIPV & nOPV2", "IPV", "nOPV2 & bOPV", "mOPV2"])
+        self.assertEqual([v.MOPV2, v.NOPV2, v.BOPV, v.IPV], received)
+
+    def test_only_vaccines_with_their_own_stock(self):
+        received = stocks_used_by(vaccine.value for vaccine in v.ALL_VACCINES)
+        self.assertEqual(with_own_stock(), received)
+
+    def test_blank_values_are_skipped(self):
+        self.assertEqual([v.IPV], stocks_used_by(["", None, "fIPV"]))
+        self.assertEqual([], stocks_used_by(["", None]))
+        self.assertEqual([], stocks_used_by([]))
+
+    def test_an_unknown_value_raises(self):
+        for value in ["XYZ", "mOPV2 & bOPV", "nOPV2&bOPV", "&", "ipv"]:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                stocks_used_by(["bOPV", value])
 
 
 class LenientStoredValueHelpersTestCase(SimpleTestCase):
