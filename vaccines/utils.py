@@ -4,7 +4,7 @@ from collections.abc import Iterable
 
 from django.core.exceptions import ValidationError
 
-from plugins.polio.vaccines.vaccines import COMBINATION_SEPARATOR, Vaccine, get_vaccine, using_stock_of
+from plugins.polio.vaccines.vaccines import Vaccine, get_vaccine, using_stock_of
 from plugins.polio.vaccines.viruses import VACCINES_BY_VIRUS, Virus, get_virus
 
 
@@ -73,7 +73,7 @@ def _singles_of(value: str | None) -> tuple[Vaccine | str, ...]:
     known = as_vaccine(value or "")
     if isinstance(known, Vaccine):
         return known.singles
-    tokens = (token.strip() for token in (value or "").split(COMBINATION_SEPARATOR))
+    tokens = (token.strip() for token in (value or "").split("&"))
     return tuple(as_vaccine(token) for token in tokens if token)
 
 
