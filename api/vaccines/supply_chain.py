@@ -845,7 +845,7 @@ class VRFCustomFilter(filters.BaseFilterBackend):
             return queryset
         try:
             return queryset.filter(campaign__country__groups__in=country_blocks.split(","))
-        except:
+        except Exception:
             return queryset
 
 

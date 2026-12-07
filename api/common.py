@@ -94,10 +94,10 @@ def convert_dicts_to_table(list_of_dicts):
     values = [keys]
 
     for d in list_of_dicts:
-        l = []
+        li = []
         for k in keys:
-            l.append(d.get(k, None))
-        values.append(l)
+            li.append(d.get(k, None))
+        values.append(li)
 
     return values
 
@@ -177,7 +177,7 @@ def reduce_to_country_status(total, current):
         total["total"] = 0
     try:
         index = int(current[0])
-    except:
+    except Exception:
         index = 0
     if index == 1:
         total["passed"] = total["passed"] + 1

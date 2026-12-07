@@ -288,7 +288,7 @@ class BudgetProcessSerializer(DynamicFieldsModelSerializerBackwardCompatibleMixi
         workflow = get_workflow()
         try:
             node = workflow.get_node_by_key(budget_process.current_state_key)
-        except:
+        except Exception:
             return {
                 "key": budget_process.current_state_key,
                 "label": budget_process.current_state_key,
@@ -483,12 +483,12 @@ class BudgetProcessSerializer(DynamicFieldsModelSerializerBackwardCompatibleMixi
                                 item["cancelled"] = True
 
         for index, section in enumerate(r):
-            mandatory_nodes = list(filter(lambda node: node.mandatory == True, workflow.categories[index].nodes))
-            mandatory_nodes_passed = list(filter(lambda x: x.get("mandatory") == True, section["items"]))
+            mandatory_nodes = list(filter(lambda node: bool(node.mandatory), workflow.categories[index].nodes))
+            mandatory_nodes_passed = list(filter(lambda x: bool(x.get("mandatory", False)), section["items"]))
             uncancelled_mandatory_nodes_passed = list(
                 filter(
                     lambda i: i.get("step_id", None) or i.get("skipped", False),
-                    list(filter(lambda i: i.get("cancelled", False) != True, mandatory_nodes_passed)),
+                    list(filter(lambda i: not bool(i.get("cancelled", False)), mandatory_nodes_passed)),
                 )
             )
 

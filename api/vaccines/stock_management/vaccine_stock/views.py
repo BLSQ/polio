@@ -309,7 +309,7 @@ class VaccineStockManagementViewSet(ModelViewSet):
             return Response("stock id not provided", status=status.HTTP_400_BAD_REQUEST)
         try:
             stock_id = int(stock_id)
-        except:
+        except Exception:
             return Response("stock id must be a number", status=status.HTTP_400_BAD_REQUEST)
 
         vaccine_stock = VaccineStock.objects.filter(id=stock_id).first()
