@@ -59,6 +59,18 @@ class IndividualVaccinesTestCase(SimpleTestCase):
         received = individual_vaccines(["fIPV & nOPV2", "IPV", "nOPV2 & bOPV", "nOPV2"])
         self.assertEqual([v.NOPV2, v.BOPV, v.IPV, v.FIPV], received)
 
+    def test_legacy_values_are_unchanged(self):
+        """The 4 values stored before IPV give the same single vaccines as before (BL-20)."""
+        expected_singles = {
+            "mOPV2": [v.MOPV2],
+            "nOPV2": [v.NOPV2],
+            "bOPV": [v.BOPV],
+            "nOPV2 & bOPV": [v.NOPV2, v.BOPV],
+        }
+        for value, expected in expected_singles.items():
+            with self.subTest(value=value):
+                self.assertEqual(expected, individual_vaccines([value]))
+
     def test_fipv_is_not_read_as_ipv(self):
         self.assertEqual([v.BOPV, v.FIPV], individual_vaccines(["fIPV & bOPV"]))
 

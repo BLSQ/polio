@@ -6,7 +6,7 @@ from plugins.polio.models import (
     Campaign,
     Round,
 )
-from plugins.polio.vaccines.utils import normalize_vaccine_for_supply_chain
+from plugins.polio.vaccines.utils import stocks_used_by
 
 
 VACCINE_LIST_SCHEMA = serializers.ListField(child=serializers.CharField(), read_only=True)
@@ -18,9 +18,7 @@ def single_vaccines_of(scopes, *, only_with_org_units: bool = False):
         for scope in scopes
         if scope.vaccine and (not only_with_org_units or getattr(scope, "group_has_org_units", True))
     }
-    return sorted(
-        {normalize_vaccine_for_supply_chain(vaccine) for vaccine in Campaign.split_combined_vaccines(vaccines)}
-    )
+    return sorted(vaccine.value for vaccine in stocks_used_by(vaccines))
 
 
 class RoundDropdownOptionSerializer(serializers.ModelSerializer):
