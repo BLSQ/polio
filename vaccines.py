@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Iterable
 
+from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
 
@@ -13,28 +15,6 @@ COMBINATION_SEPARATOR = "&"
 def combine(*values):
     """Join individual values into one storable combination, e.g. "fIPV & nOPV2"."""
     return f" {COMBINATION_SEPARATOR} ".join(values)
-
-
-# Viruses
-PV1 = "PV1"
-PV2 = "PV2"
-PV3 = "PV3"
-CVDPV1 = "cVDPV1"
-CVDPV2 = "cVDPV2"
-WPV1 = "WPV1"
-
-PV1_CVDPV2 = combine(PV1, CVDPV2)
-CVDPV1_CVDPV2 = combine(CVDPV1, CVDPV2)
-
-VIRUSES = [
-    (PV1, _("PV1")),
-    (PV2, _("PV2")),
-    (PV3, _("PV3")),
-    (CVDPV2, _("cVDPV2")),
-    (WPV1, _("WPV1")),
-    (PV1_CVDPV2, _("PV1 & cVDPV2")),
-    (CVDPV1_CVDPV2, _("cVDPV1 & cVDPV2")),
-]
 
 
 @dataclass(frozen=True)
@@ -177,14 +157,82 @@ _MULTI_VIRUS_RESPONSE = (
     FIPV_NOPV2_BOPV,
 )
 
-ALLOWED_VACCINES_BY_VIRUS: dict[str, tuple[Vaccine, ...]] = {
-    PV1: _BOPV_RESPONSE,
-    PV3: _BOPV_RESPONSE,
-    CVDPV2: _CVDPV2_RESPONSE,
-    WPV1: _BOPV_RESPONSE,
-    PV1_CVDPV2: _MULTI_VIRUS_RESPONSE,
-    CVDPV1_CVDPV2: _MULTI_VIRUS_RESPONSE,
-}
+@dataclass(frozen=True)
+class Virus:
+    """A campaign virus. Like Vaccine, it is not a string: `value` is what `Campaign.virus` stores,
+    and `get_virus()` turns a stored string back into its Virus. Two Viruses are equal when their
+    values are equal."""
+
+    value: str
+    label: str = field(compare=False, repr=False)
+    # The vaccines a campaign against this virus can use in its scopes.
+    # None means no restriction (legacy viruses).
+    allowed_vaccines: tuple[Vaccine, ...] | None = field(default=None, compare=False, repr=False)
+
+    def __post_init__(self):
+        if self.allowed_vaccines is None:
+            return
+        if not self.allowed_vaccines:
+            raise ValueError(f"{self.value}: use None, not an empty tuple, for no restriction")
+        if len(set(self.allowed_vaccines)) != len(self.allowed_vaccines):
+            raise ValueError(f"{self.value}: allowed vaccines are listed twice")
+
+    @property
+    def is_restricted(self) -> bool:
+        return self.allowed_vaccines is not None
+
+    def allows(self, vaccine: Vaccine) -> bool:
+        return not self.is_restricted or vaccine in self.allowed_vaccines
+
+    def invalid_vaccines(self, vaccines: Iterable[Vaccine]) -> list[Vaccine]:
+        """The vaccines this virus doesn't allow, without duplicates, in the given order."""
+        return [vaccine for vaccine in dict.fromkeys(vaccines) if not self.allows(vaccine)]
+
+
+PV1 = Virus(value="PV1", label=_("PV1"), allowed_vaccines=_BOPV_RESPONSE)
+PV2 = Virus(value="PV2", label=_("PV2"))  # legacy: no restriction
+PV3 = Virus(value="PV3", label=_("PV3"), allowed_vaccines=_BOPV_RESPONSE)
+CVDPV2 = Virus(value="cVDPV2", label=_("cVDPV2"), allowed_vaccines=_CVDPV2_RESPONSE)
+WPV1 = Virus(value="WPV1", label=_("WPV1"), allowed_vaccines=_BOPV_RESPONSE)
+PV1_CVDPV2 = Virus(value="PV1 & cVDPV2", label=_("PV1 & cVDPV2"), allowed_vaccines=_MULTI_VIRUS_RESPONSE)
+CVDPV1_CVDPV2 = Virus(value="cVDPV1 & cVDPV2", label=_("cVDPV1 & cVDPV2"), allowed_vaccines=_MULTI_VIRUS_RESPONSE)
+
+# The order of the choices in the migrations: don't reorder.
+ALL_VIRUSES: tuple[Virus, ...] = (PV1, PV2, PV3, CVDPV2, WPV1, PV1_CVDPV2, CVDPV1_CVDPV2)
+
+_VIRUS_BY_VALUE: dict[str, Virus] = {virus.value: virus for virus in ALL_VIRUSES}
+
+
+def get_virus(value: str) -> Virus:
+    """The Virus stored as `value`. Raises ValueError for any other string."""
+    try:
+        return _VIRUS_BY_VALUE[value]
+    except KeyError:
+        raise ValueError(f"Unknown virus: {value!r}") from None
+
+
+def validate_scope_vaccines(virus: str | None, new_values: Iterable[str]) -> None:
+    """Raise a ValidationError if the campaign's virus doesn't allow one of the new scope vaccines.
+
+    No restriction when the virus is blank, unrestricted (PV2) or unknown (legacy rows).
+    Blank values are skipped; a value that isn't a known vaccine is reported as invalid.
+    """
+    known_virus = _VIRUS_BY_VALUE.get(virus or "")
+    if known_virus is None or not known_virus.is_restricted:
+        return
+    invalid_values = sorted(
+        value for value in set(new_values) if value and not _is_allowed(known_virus, _VACCINE_BY_VALUE.get(value))
+    )
+    if invalid_values:
+        allowed_values = ", ".join(vaccine.value for vaccine in known_virus.allowed_vaccines)
+        raise ValidationError(
+            f"Vaccine(s) {', '.join(invalid_values)} cannot be used for virus {known_virus.value}. "
+            f"Allowed: {allowed_values}"
+        )
+
+
+def _is_allowed(virus: Virus, vaccine: Vaccine | None) -> bool:
+    return vaccine is not None and virus.allows(vaccine)
 
 
 # Field choices: scopes and country plans
@@ -193,8 +241,12 @@ VACCINES = [(vaccine.value, vaccine.label) for vaccine in ALL_VACCINES]
 # Field choices: stocks and VRFs
 INDIVIDUAL_VACCINES = [(vaccine.value, vaccine.label) for vaccine in with_own_stock()]
 
+# Field choices: Campaign.virus
+VIRUSES = [(virus.value, virus.label) for virus in ALL_VIRUSES]
+
+# Restricted viruses only: legacy viruses have no entry.
 VACCINES_BY_VIRUS = {
-    virus: [vaccine.value for vaccine in vaccines] for virus, vaccines in ALLOWED_VACCINES_BY_VIRUS.items()
+    virus.value: [vaccine.value for vaccine in virus.allowed_vaccines] for virus in ALL_VIRUSES if virus.is_restricted
 }
 
 SUPPLY_CHAIN_VACCINE_ALIASES = {
