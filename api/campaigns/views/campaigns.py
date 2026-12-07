@@ -612,31 +612,26 @@ class CampaignViewSet(ModelViewSet):
         """
         data_row: list = []
         for round in rounds:
-            if round.campaign is not None:
-                if round.campaign.country is not None:
-                    campaign = round.campaign
-                    country = campaign.country
-                    if not any(d["country_id"] == country.id for d in data_row):
-                        row = {"country_id": country.id, "country_name": country.name}
+            if round.campaign is not None and round.campaign.country is not None:
+                campaign = round.campaign
+                country = campaign.country
+                if not any(d["country_id"] == country.id for d in data_row):
+                    row = {"country_id": country.id, "country_name": country.name}
+                    month = round.started_at.month
+                    row["rounds"] = {}
+                    row["rounds"][str(month)] = []
+                    row["rounds"][str(month)].append(self.get_round(round, campaign, country))
+                    data_row.append(row)
+                else:
+                    row = next(sub for sub in data_row if sub["country_id"] == country.id)
+                    row_index = data_row.index(row)
+                    if row is not None:
                         month = round.started_at.month
-                        row["rounds"] = {}
-                        row["rounds"][str(month)] = []
-                        row["rounds"][str(month)].append(self.get_round(round, campaign, country))
-                        data_row.append(row)
-                    else:
-                        row = next(sub for sub in data_row if sub["country_id"] == country.id)
-                        row_index = data_row.index(row)
-                        if row is not None:
-                            month = round.started_at.month
-                            if str(month) in data_row[row_index]["rounds"]:
-                                data_row[row_index]["rounds"][str(month)].append(
-                                    self.get_round(round, campaign, country)
-                                )
-                            else:
-                                data_row[row_index]["rounds"][str(month)] = []
-                                data_row[row_index]["rounds"][str(month)].append(
-                                    self.get_round(round, campaign, country)
-                                )
+                        if str(month) in data_row[row_index]["rounds"]:
+                            data_row[row_index]["rounds"][str(month)].append(self.get_round(round, campaign, country))
+                        else:
+                            data_row[row_index]["rounds"][str(month)] = []
+                            data_row[row_index]["rounds"][str(month)].append(self.get_round(round, campaign, country))
         return data_row
 
     def get_round(self: "CampaignViewSet", round: Round, campaign: Campaign, country: OrgUnit) -> dict:
