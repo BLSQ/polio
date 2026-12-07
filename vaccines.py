@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 
@@ -38,190 +37,203 @@ VIRUSES = [
 ]
 
 
-class Vaccine(models.TextChoices):
-    """One individual vaccine: what a vial actually holds.
+@dataclass(frozen=True)
+class Vaccine:
+    """One vaccine value: a single vaccine, or a combination given in one round.
 
-    A member is the string stored in the DB and sent to the API (`Vaccine.IPV == "IPV"`),
-    and `Vaccine("IPV")` parses a stored string.
+    A Vaccine is not a string. `value` is what the DB stores and the API sends, and
+    `get_vaccine()` turns a stored string back into its Vaccine: convert at those boundaries.
+    Two Vaccines are equal when their values are equal.
+
+    Where a value can be used:
+    - scopes and country plans: every value (`VACCINES`);
+    - stocks and VRFs: only the single vaccines with their own stock (`INDIVIDUAL_VACCINES`).
+      Combinations are never stocked.
     """
 
-    MOPV2 = "mOPV2", _("mOPV2")
-    NOPV2 = "nOPV2", _("nOPV2")
-    BOPV = "bOPV", _("bOPV")
-    IPV = "IPV", _("IPV")
-    FIPV = "fIPV", _("fIPV")
+    value: str
+    label: str = field(compare=False, repr=False)
+    # The single vaccines of a combination, in the order of `value`. Empty for a single vaccine.
+    components: tuple[Vaccine, ...] = field(default=(), compare=False, repr=False)
+    # The single vaccine whose stock this one is administered from (fIPV -> IPV).
+    # None when the vaccine has its own stock, and always None for a combination.
+    stocked_as: Vaccine | None = field(default=None, compare=False, repr=False)
+
+    def __post_init__(self):
+        if self.components:
+            if len(self.components) < 2:
+                raise ValueError(f"{self.value}: a combination needs at least two vaccines")
+            if any(component.is_combination for component in self.components):
+                raise ValueError(f"{self.value}: a combination is made of single vaccines")
+            expected_value = combine(*(component.value for component in self.components))
+            if self.value != expected_value:
+                raise ValueError(f"{self.value}: the value of this combination must be {expected_value!r}")
+            if self.stocked_as is not None:
+                raise ValueError(f"{self.value}: a combination is not stocked, its components are")
+        if self.stocked_as is not None and not self.stocked_as.has_own_stock:
+            raise ValueError(f"{self.value}: {self.stocked_as.value} has no stock of its own")
 
     @property
-    def stock_vaccine(self) -> Vaccine:
-        """The vaccine whose stock is used: fIPV is administered from IPV vials."""
-        return Vaccine.IPV if self is Vaccine.FIPV else self
+    def is_combination(self) -> bool:
+        return bool(self.components)
+
+    @property
+    def singles(self) -> tuple[Vaccine, ...]:
+        """The single vaccines given: the components of a combination, or (self,)."""
+        return self.components or (self,)
+
+    @property
+    def supplied_by(self) -> tuple[Vaccine, ...]:
+        """The single vaccines whose stocks this value draws on, without duplicates:
+        fIPV -> (IPV,), fIPV & nOPV2 -> (IPV, nOPV2). Never a combination, never fIPV."""
+        return tuple(dict.fromkeys(single.stocked_as or single for single in self.singles))
 
     @property
     def has_own_stock(self) -> bool:
-        """Whether stocks and VRFs can hold this vaccine."""
-        return self.stock_vaccine is self
+        """Whether stocks and VRFs can hold this value."""
+        return not self.is_combination and self.stocked_as is None
 
-    @classmethod
-    def stock_vaccines(cls) -> list[Vaccine]:
-        """The vaccines a stock or a VRF can hold: every vaccine except fIPV."""
-        return [vaccine for vaccine in cls if vaccine.has_own_stock]
-
-    @classmethod
-    def stock_choices(cls) -> list[tuple[str, str]]:
-        """Field choices for stocks and VRFs."""
-        return [(vaccine.value, vaccine.label) for vaccine in cls.stock_vaccines()]
+    def uses_stock_of(self, vaccine: Vaccine) -> bool:
+        """Whether this value draws on `vaccine`'s stock."""
+        return vaccine in self.supplied_by
 
 
-# Module-level aliases, kept until the rest of this module moves to the enums.
-MOPV2 = Vaccine.MOPV2
-NOPV2 = Vaccine.NOPV2
-BOPV = Vaccine.BOPV
-IPV = Vaccine.IPV
-FIPV = Vaccine.FIPV
+# Single vaccines
+MOPV2 = Vaccine(value="mOPV2", label=_("mOPV2"))
+NOPV2 = Vaccine(value="nOPV2", label=_("nOPV2"))
+BOPV = Vaccine(value="bOPV", label=_("bOPV"))
+IPV = Vaccine(value="IPV", label=_("IPV"))
+FIPV = Vaccine(value="fIPV", label=_("fIPV"), stocked_as=IPV)
 
-INDIVIDUAL = tuple(Vaccine)
+# Combinations
+NOPV2_BOPV = Vaccine(value="nOPV2 & bOPV", label=_("nOPV2 & bOPV"), components=(NOPV2, BOPV))
+IPV_BOPV = Vaccine(value="IPV & bOPV", label=_("IPV & bOPV"), components=(IPV, BOPV))
+FIPV_BOPV = Vaccine(value="fIPV & bOPV", label=_("fIPV & bOPV"), components=(FIPV, BOPV))
+IPV_NOPV2 = Vaccine(value="IPV & nOPV2", label=_("IPV & nOPV2"), components=(IPV, NOPV2))
+FIPV_NOPV2 = Vaccine(value="fIPV & nOPV2", label=_("fIPV & nOPV2"), components=(FIPV, NOPV2))
+IPV_NOPV2_BOPV = Vaccine(value="IPV & nOPV2 & bOPV", label=_("IPV & nOPV2 & bOPV"), components=(IPV, NOPV2, BOPV))
+FIPV_NOPV2_BOPV = Vaccine(value="fIPV & nOPV2 & bOPV", label=_("fIPV & nOPV2 & bOPV"), components=(FIPV, NOPV2, BOPV))
 
-VACCINE_BY_NAME: dict[str, Vaccine] = {vaccine.value: vaccine for vaccine in Vaccine}
-
-
-# `Vaccine | str` below: a Vaccine, or the raw string of a legacy token that matches no
-# Vaccine. The `str` side goes away once parsing is strict.
-def as_vaccine(vaccine: Vaccine | str) -> Vaccine | str:
-    """A Vaccine for a member or a known stored value.
-
-    An unknown token is returned unchanged rather than raising, so legacy rows still
-    parse. Strict parsing is a separate change.
-    """
-    return VACCINE_BY_NAME.get(vaccine, vaccine)
-
-
-def _stock_vaccine_of(vaccine: Vaccine | str) -> Vaccine | str:
-    """`vaccine.stock_vaccine`, or the token itself for an unknown legacy token."""
-    return vaccine.stock_vaccine if isinstance(vaccine, Vaccine) else vaccine
-
-
-def _value_of(vaccine: Vaccine | str) -> str:
-    """The stored string of a Vaccine, or the token itself for an unknown legacy token."""
-    return vaccine.value if isinstance(vaccine, Vaccine) else vaccine
-
-
-@dataclass(frozen=True)
-class ScopeVaccine:
-    """A value a campaign, round or sub-activity scope can hold: one vaccine, or a combination."""
-
-    vaccines: tuple[Vaccine, ...] = ()
-
-    @property
-    def value(self) -> str:
-        """How this combination is stored in the DB and sent to the API."""
-        return combine(*self.tokens)
-
-    @property
-    def tokens(self) -> tuple[str, ...]:
-        return tuple(_value_of(vaccine) for vaccine in self.vaccines)
-
-    @property
-    def stock_vaccines(self) -> tuple[Vaccine, ...]:
-        """The vaccines Supply Chain holds for this scope, deduplicated: fIPV counts as IPV."""
-        return tuple(dict.fromkeys(_stock_vaccine_of(vaccine) for vaccine in self.vaccines))
-
-    @property
-    def supply_chain_vaccines(self) -> tuple[str, ...]:
-        return tuple(_value_of(vaccine) for vaccine in self.stock_vaccines)
-
-    def covers(self, vaccine) -> bool:
-        """Whether Supply Chain reads this scope for `vaccine`."""
-        return as_vaccine(vaccine) in self.stock_vaccines
-
-
-def scope(*vaccines) -> ScopeVaccine:
-    return ScopeVaccine(vaccines)
-
-
-# Scope values
-SCOPE_MOPV2 = scope(MOPV2)
-SCOPE_NOPV2 = scope(NOPV2)
-SCOPE_BOPV = scope(BOPV)
-SCOPE_NOPV2_BOPV = scope(NOPV2, BOPV)
-SCOPE_IPV = scope(IPV)
-SCOPE_FIPV = scope(FIPV)
-SCOPE_IPV_BOPV = scope(IPV, BOPV)
-SCOPE_FIPV_BOPV = scope(FIPV, BOPV)
-SCOPE_IPV_NOPV2 = scope(IPV, NOPV2)
-SCOPE_FIPV_NOPV2 = scope(FIPV, NOPV2)
-SCOPE_IPV_NOPV2_BOPV = scope(IPV, NOPV2, BOPV)
-SCOPE_FIPV_NOPV2_BOPV = scope(FIPV, NOPV2, BOPV)
-
-VACCINE_CHOICES = (
-    (SCOPE_MOPV2, _("mOPV2")),
-    (SCOPE_NOPV2, _("nOPV2")),
-    (SCOPE_BOPV, _("bOPV")),
-    (SCOPE_NOPV2_BOPV, _("nOPV2 & bOPV")),
-    (SCOPE_IPV, _("IPV")),
-    (SCOPE_FIPV, _("fIPV")),
-    (SCOPE_IPV_BOPV, _("IPV & bOPV")),
-    (SCOPE_FIPV_BOPV, _("fIPV & bOPV")),
-    (SCOPE_IPV_NOPV2, _("IPV & nOPV2")),
-    (SCOPE_FIPV_NOPV2, _("fIPV & nOPV2")),
-    (SCOPE_IPV_NOPV2_BOPV, _("IPV & nOPV2 & bOPV")),
-    (SCOPE_FIPV_NOPV2_BOPV, _("fIPV & nOPV2 & bOPV")),
+# The order of the choices in the migrations: don't reorder.
+ALL_VACCINES: tuple[Vaccine, ...] = (
+    MOPV2,
+    NOPV2,
+    BOPV,
+    NOPV2_BOPV,
+    IPV,
+    FIPV,
+    IPV_BOPV,
+    FIPV_BOPV,
+    IPV_NOPV2,
+    FIPV_NOPV2,
+    IPV_NOPV2_BOPV,
+    FIPV_NOPV2_BOPV,
 )
 
-BOPV_RESPONSE_SCOPES = (SCOPE_BOPV, SCOPE_IPV, SCOPE_FIPV, SCOPE_IPV_BOPV, SCOPE_FIPV_BOPV)
+_VACCINE_BY_VALUE: dict[str, Vaccine] = {vaccine.value: vaccine for vaccine in ALL_VACCINES}
 
-CVDPV2_RESPONSE_SCOPES = (SCOPE_NOPV2, SCOPE_IPV, SCOPE_FIPV, SCOPE_IPV_NOPV2, SCOPE_FIPV_NOPV2)
+
+def get_vaccine(value: str) -> Vaccine:
+    """The Vaccine stored as `value`. Raises ValueError for any other string: no case folding,
+    no reordering of a combination."""
+    try:
+        return _VACCINE_BY_VALUE[value]
+    except KeyError:
+        raise ValueError(f"Unknown vaccine: {value!r}") from None
+
+
+def single_vaccines() -> list[Vaccine]:
+    """The values that aren't combinations, fIPV included."""
+    return [vaccine for vaccine in ALL_VACCINES if not vaccine.is_combination]
+
+
+def with_own_stock() -> list[Vaccine]:
+    """The values a stock or a VRF can hold: every single vaccine except fIPV."""
+    return [vaccine for vaccine in ALL_VACCINES if vaccine.has_own_stock]
+
+
+def using_stock_of(vaccine: Vaccine) -> list[Vaccine]:
+    """Every value that draws on `vaccine`'s stock. Empty for fIPV and for a combination,
+    which have no stock."""
+    return [value for value in ALL_VACCINES if value.uses_stock_of(vaccine)]
+
+
+_BOPV_RESPONSE = (BOPV, IPV, FIPV, IPV_BOPV, FIPV_BOPV)
+
+_CVDPV2_RESPONSE = (NOPV2, IPV, FIPV, IPV_NOPV2, FIPV_NOPV2)
 
 # Both two-virus combinations accept everything except mOPV2
-MULTI_VIRUS_RESPONSE_SCOPES = (
-    SCOPE_NOPV2,
-    SCOPE_BOPV,
-    SCOPE_NOPV2_BOPV,
-    SCOPE_IPV,
-    SCOPE_FIPV,
-    SCOPE_IPV_NOPV2,
-    SCOPE_IPV_BOPV,
-    SCOPE_IPV_NOPV2_BOPV,
-    SCOPE_FIPV_NOPV2,
-    SCOPE_FIPV_BOPV,
-    SCOPE_FIPV_NOPV2_BOPV,
+_MULTI_VIRUS_RESPONSE = (
+    NOPV2,
+    BOPV,
+    NOPV2_BOPV,
+    IPV,
+    FIPV,
+    IPV_NOPV2,
+    IPV_BOPV,
+    IPV_NOPV2_BOPV,
+    FIPV_NOPV2,
+    FIPV_BOPV,
+    FIPV_NOPV2_BOPV,
 )
 
-RESPONSE_SCOPES_BY_VIRUS = {
-    PV1: BOPV_RESPONSE_SCOPES,
-    PV3: BOPV_RESPONSE_SCOPES,
-    CVDPV2: CVDPV2_RESPONSE_SCOPES,
-    WPV1: BOPV_RESPONSE_SCOPES,
-    PV1_CVDPV2: MULTI_VIRUS_RESPONSE_SCOPES,
-    CVDPV1_CVDPV2: MULTI_VIRUS_RESPONSE_SCOPES,
+ALLOWED_VACCINES_BY_VIRUS: dict[str, tuple[Vaccine, ...]] = {
+    PV1: _BOPV_RESPONSE,
+    PV3: _BOPV_RESPONSE,
+    CVDPV2: _CVDPV2_RESPONSE,
+    WPV1: _BOPV_RESPONSE,
+    PV1_CVDPV2: _MULTI_VIRUS_RESPONSE,
+    CVDPV1_CVDPV2: _MULTI_VIRUS_RESPONSE,
 }
 
 
-VACCINES = [(scope_vaccine.value, label) for scope_vaccine, label in VACCINE_CHOICES]
+# Field choices: scopes and country plans
+VACCINES = [(vaccine.value, vaccine.label) for vaccine in ALL_VACCINES]
 
-INDIVIDUAL_VACCINES = Vaccine.stock_choices()
+# Field choices: stocks and VRFs
+INDIVIDUAL_VACCINES = [(vaccine.value, vaccine.label) for vaccine in with_own_stock()]
 
 VACCINES_BY_VIRUS = {
-    virus: [scope_vaccine.value for scope_vaccine in scope_vaccines]
-    for virus, scope_vaccines in RESPONSE_SCOPES_BY_VIRUS.items()
+    virus: [vaccine.value for vaccine in vaccines] for virus, vaccines in ALLOWED_VACCINES_BY_VIRUS.items()
 }
 
 SUPPLY_CHAIN_VACCINE_ALIASES = {
-    vaccine.value: vaccine.stock_vaccine.value for vaccine in Vaccine if not vaccine.has_own_stock
+    vaccine.value: vaccine.stocked_as.value for vaccine in ALL_VACCINES if vaccine.stocked_as is not None
 }
 
-SCOPE_VACCINES = {scope_vaccine.value: scope_vaccine for scope_vaccine, _label in VACCINE_CHOICES}
+
+# Lenient parsing of stored strings. Rows can hold values outside ALL_VACCINES (legacy or
+# free-form data), so the helpers below never raise: a token that matches no Vaccine is kept
+# as a raw string (hence `Vaccine | str`). That side goes away once parsing is strict.
 
 
-def parse_scope_vaccine(value):
-    """Build a ScopeVaccine from any string, including values outside VACCINES."""
-    tokens = [token.strip() for token in (value or "").split(COMBINATION_SEPARATOR)]
-    return ScopeVaccine(tuple(as_vaccine(token) for token in tokens if token))
+def as_vaccine(vaccine: Vaccine | str) -> Vaccine | str:
+    """The Vaccine for a Vaccine or a stored value, or the value unchanged if it matches none."""
+    if isinstance(vaccine, Vaccine):
+        return vaccine
+    return _VACCINE_BY_VALUE.get(vaccine, vaccine)
 
 
-def get_scope_vaccine(value):
-    """Registry lookup that still answers for legacy or free-form values."""
-    known = SCOPE_VACCINES.get(value)
-    return known if known is not None else parse_scope_vaccine(value)
+def _singles_of(value: str | None) -> tuple[Vaccine | str, ...]:
+    """The single vaccines of a stored value. An unknown value is split on the separator."""
+    known = as_vaccine(value or "")
+    if isinstance(known, Vaccine):
+        return known.singles
+    tokens = (token.strip() for token in (value or "").split(COMBINATION_SEPARATOR))
+    return tuple(as_vaccine(token) for token in tokens if token)
+
+
+def _supplied_by(single: Vaccine | str) -> tuple[Vaccine | str, ...]:
+    return single.supplied_by if isinstance(single, Vaccine) else (single,)
+
+
+def _value_of(vaccine: Vaccine | str) -> str:
+    return vaccine.value if isinstance(vaccine, Vaccine) else vaccine
+
+
+def component_values(value: str | None) -> tuple[str, ...]:
+    """The single vaccines of a stored value, as strings: "fIPV & nOPV2" -> ("fIPV", "nOPV2")."""
+    return tuple(_value_of(single) for single in _singles_of(value))
 
 
 def invalid_vaccines_for_virus(virus, vaccines):
@@ -231,16 +243,27 @@ def invalid_vaccines_for_virus(virus, vaccines):
     return sorted(vaccine for vaccine in vaccines if vaccine not in allowed_vaccines)
 
 
-def normalize_vaccine_for_supply_chain(vaccine):
-    return _value_of(_stock_vaccine_of(as_vaccine(vaccine)))
+def normalize_vaccine_for_supply_chain(vaccine: Vaccine | str) -> str:
+    """The stock a single vaccine draws on (fIPV -> IPV). Combinations and unknown values are
+    returned unchanged."""
+    known = as_vaccine(vaccine)
+    if isinstance(known, Vaccine) and not known.is_combination:
+        return known.supplied_by[0].value
+    return _value_of(vaccine)
 
 
-def scope_vaccines_for_individual_vaccine(vaccine):
-    """Every VACCINES value whose vaccines include `vaccine`, once fIPV is read as IPV."""
-    return [value for value, scope_vaccine in SCOPE_VACCINES.items() if scope_vaccine.covers(vaccine)]
-
-
-def supply_chain_vaccines_for_scope_vaccine(scope_vaccine):
-    if not scope_vaccine:
+def scope_vaccines_for_individual_vaccine(vaccine: Vaccine | str) -> list[str]:
+    """Every stored value that draws on `vaccine`'s stock. Empty for fIPV, for a combination and
+    for an unknown value."""
+    known = as_vaccine(vaccine)
+    if not isinstance(known, Vaccine):
         return []
-    return sorted(get_scope_vaccine(scope_vaccine).supply_chain_vaccines)
+    return [value.value for value in using_stock_of(known)]
+
+
+def supply_chain_vaccines_for_scope_vaccine(scope_vaccine: str | None) -> list[str]:
+    """The stocks a stored value draws on, sorted: "fIPV & nOPV2" -> ["IPV", "nOPV2"]."""
+    stock_vaccines = {
+        _value_of(stock_vaccine) for single in _singles_of(scope_vaccine) for stock_vaccine in _supplied_by(single)
+    }
+    return sorted(stock_vaccines)

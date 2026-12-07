@@ -54,7 +54,7 @@ from plugins.polio.vaccines import (
     INDIVIDUAL_VACCINES,
     VACCINES,
     VIRUSES,
-    get_scope_vaccine,
+    component_values,
     normalize_vaccine_for_supply_chain,
     scope_vaccines_for_individual_vaccine,
     supply_chain_vaccines_for_scope_vaccine,
@@ -1126,7 +1126,7 @@ class Campaign(SoftDeletableModel):
     def split_combined_vaccines(vaccines):
         single_vaccines = set()
         for vaccine in vaccines:
-            single_vaccines.update(get_scope_vaccine(vaccine).tokens)
+            single_vaccines.update(component_values(vaccine))
         return single_vaccines
 
     def update_geojson_field(self):
