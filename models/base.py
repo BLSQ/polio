@@ -1076,11 +1076,6 @@ class Campaign(SoftDeletableModel):
         return single_vaccine_values(self.vaccines_extended_list)
 
     @property
-    def supply_chain_vaccines_list(self):
-        """single_vaccines_extended_list seen by supply chain and stock: fIPV counted as IPV."""
-        return sorted({normalize_vaccine_for_supply_chain(v) for v in self.single_vaccines_extended_list})
-
-    @property
     def single_vaccines_full_list(self):
         """Same as self.vaccines_full_list, with combinations split into their single vaccines."""
         return single_vaccine_values(self.vaccines_full_list)
