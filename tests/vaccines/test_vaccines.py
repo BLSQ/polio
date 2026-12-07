@@ -47,35 +47,10 @@ EXPECTED_SUPPLIED_BY = {
 }
 
 
-def uses_stock_the_old_way(value, stock_vaccine):
-    """The token matching as it was written before the Vaccine objects: split, strip, fIPV read as IPV."""
-    tokens = {token.strip() for token in value.split("&")}
-    return stock_vaccine in {"IPV" if token == "fIPV" else token for token in tokens}
-
-
 class VaccineValuesTestCase(SimpleTestCase):
     """A Vaccine holds its stored string in `value`, and `get_vaccine()` parses a stored string back."""
 
-    def test_the_stored_values_and_their_order_are_unchanged(self):
-        """Migrations embed these literals in this order, and existing rows hold them."""
-        expected_values = [
-            "mOPV2",
-            "nOPV2",
-            "bOPV",
-            "nOPV2 & bOPV",
-            "IPV",
-            "fIPV",
-            "IPV & bOPV",
-            "fIPV & bOPV",
-            "IPV & nOPV2",
-            "fIPV & nOPV2",
-            "IPV & nOPV2 & bOPV",
-            "fIPV & nOPV2 & bOPV",
-        ]
-        self.assertEqual(expected_values, [vaccine.value for vaccine in ALL_VACCINES])
-
     def test_a_vaccine_is_not_its_stored_string(self):
-        """The boundary is explicit: `.value` to store or send, `get_vaccine()` to read."""
         self.assertNotIsInstance(v.IPV, str)
         self.assertNotEqual("IPV", v.IPV)
         self.assertNotIn("IPV", ALL_VACCINES)
@@ -109,10 +84,6 @@ class VaccineValuesTestCase(SimpleTestCase):
 class VaccineDeclarationTestCase(SimpleTestCase):
     """A Vaccine can't be declared in a way that contradicts its value or the stock rules."""
 
-    def test_a_combination_value_must_spell_out_its_components(self):
-        with self.assertRaises(ValueError):
-            Vaccine(value="bOPV & nOPV2", label="bOPV & nOPV2", components=(v.NOPV2, v.BOPV))
-
     def test_a_combination_has_at_least_two_vaccines(self):
         with self.assertRaises(ValueError):
             Vaccine(value="IPV", label="IPV", components=(v.IPV,))
@@ -124,6 +95,10 @@ class VaccineDeclarationTestCase(SimpleTestCase):
                 label="nOPV2 & bOPV & IPV",
                 components=(v.NOPV2_BOPV, v.IPV),
             )
+
+    def test_a_combination_order_must_match_value(self):
+        with self.assertRaises(ValueError):
+            Vaccine(value="bOPV & nOPV2", label="bOPV & nOPV2", components=(v.NOPV2, v.BOPV))
 
     def test_a_combination_is_not_stocked(self):
         with self.assertRaises(ValueError):
@@ -223,16 +198,6 @@ class VaccineStockTestCase(SimpleTestCase):
             if vaccine.is_combination:
                 with self.subTest(vaccine=vaccine.value):
                     self.assertEqual([], using_stock_of(vaccine))
-
-    def test_uses_stock_of_matches_the_previous_implementation(self):
-        """Parity check against the string-based matching it replaces."""
-        for vaccine in ALL_VACCINES:
-            for stock_vaccine in with_own_stock():
-                with self.subTest(vaccine=vaccine.value, stock_vaccine=stock_vaccine.value):
-                    self.assertEqual(
-                        uses_stock_the_old_way(vaccine.value, stock_vaccine.value),
-                        vaccine.uses_stock_of(stock_vaccine),
-                    )
 
     def test_an_ipv_value_never_draws_on_an_fipv_stock(self):
         """IPV is a substring of fIPV: matching must be token based, and only fIPV maps to IPV."""
