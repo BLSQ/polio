@@ -6,7 +6,7 @@ from rest_framework.test import APIClient
 from iaso import models as m
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION
 from iaso.test import APITestCase, IasoTestCaseMixin
-from plugins.polio.preparedness.spreadsheet_manager import *
+from plugins.polio.models import Campaign
 from plugins.polio.tests.api.test import PolioTestCaseMixin
 
 

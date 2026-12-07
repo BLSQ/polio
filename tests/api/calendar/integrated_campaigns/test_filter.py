@@ -3,9 +3,8 @@ from rest_framework.test import APIRequestFactory
 
 from iaso.test import APITestCase
 from plugins.polio.api.calendar.filter import IntegratedCampaignFilterBackend
-from plugins.polio.models import CampaignType
+from plugins.polio.models import Campaign, CampaignType
 from plugins.polio.permissions import POLIO_PERMISSION
-from plugins.polio.preparedness.spreadsheet_manager import *
 from plugins.polio.tests.api.test import PolioTestCaseMixin
 
 

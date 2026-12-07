@@ -127,7 +127,7 @@ class LqasDataManager:
                             self._create_district_data(
                                 round_obj=round_obj, district=district, district_data=district_data
                             )
-                        except OrgUnit.DoesNotExist as e:
+                        except OrgUnit.DoesNotExist:
                             self.logger.warning(f"No district found for {district_name}, id:{district_id} ")
                             districts_not_found.append(district_id)
                             continue
@@ -179,7 +179,7 @@ class LqasDataManager:
                                 round_obj=round_obj, district=district, district_data=district_data
                             )
 
-                        except OrgUnit.DoesNotExist as e:
+                        except OrgUnit.DoesNotExist:
                             self.logger.warning(f"No district found for {district_name}, id:{district_id}")
                             districts_not_found.append(district_id)
                             continue

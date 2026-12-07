@@ -565,7 +565,7 @@ class VaccineAuthorizationAPITestCase(APITestCase):
             "expiration_date": last_entry.expiration_date,
         }
 
-        post_rep = self.client.put(f"/api/polio/vaccineauthorizations/{last_entry.pk}/", data=data)
+        self.client.put(f"/api/polio/vaccineauthorizations/{last_entry.pk}/", data=data)
 
         response = self.client.get("/api/polio/vaccineauthorizations/")
         self.assertEqual(response.status_code, 200)
@@ -784,7 +784,7 @@ class VaccineAuthorizationAPITestCase(APITestCase):
         self.client.force_authenticate(self.user_1)
         self.user_1.iaso_profile.org_units.set([self.org_unit_DRC.pk, self.org_unit_SOMALIA, self.org_unit_ALGERIA])
 
-        first = VaccineAuthorization.objects.create(
+        VaccineAuthorization.objects.create(
             account=self.user_1.iaso_profile.account,
             country=self.org_unit_DRC,
             status="VALIDATED",
@@ -1202,7 +1202,7 @@ class VaccineAuthorizationAPITestCase(APITestCase):
         past_date = now().date() - datetime.timedelta(days=1)
 
         # Create a vaccine auth that expired yesterday
-        past_vacc_auth = VaccineAuthorization.objects.create(
+        VaccineAuthorization.objects.create(
             account=self.user_1.iaso_profile.account,
             country=self.org_unit_DRC,
             status="VALIDATED",

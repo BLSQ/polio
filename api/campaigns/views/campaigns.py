@@ -46,7 +46,7 @@ from plugins.polio.api.preparedness.serializers import (
 from plugins.polio.api.preparedness.utils import get_current_preparedness
 from plugins.polio.budget.models import BudgetStep
 from plugins.polio.export_utils import generate_xlsx_campaigns_calendar, xlsx_file_name
-from plugins.polio.models import (
+from plugins.polio.models.base import (
     Campaign,
     CampaignScope,
     CampaignType,
@@ -54,9 +54,6 @@ from plugins.polio.models import (
     Round,
     RoundScope,
     SubActivityScope,
-)
-from plugins.polio.preparedness.spreadsheet_manager import (
-    Campaign,
 )
 
 

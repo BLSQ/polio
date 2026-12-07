@@ -9,7 +9,6 @@ from plugins.polio.models import (
     Campaign,
     CampaignType,
 )
-from plugins.polio.preparedness.spreadsheet_manager import *
 from plugins.polio.tests.api.test import PolioTestCaseMixin
 
 

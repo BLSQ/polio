@@ -1,6 +1,12 @@
-from .base import *
+from .base import (
+    DestructionReport,
+    IncidentReport,
+    NotificationImport,
+    OutgoingStockMovement,
+    VaccinePreAlert,
+    VaccineRequestForm,
+)
 from .chronogram import Chronogram, ChronogramTask, ChronogramTemplateTask
-from .lqas_im import *
 
 
 __all__ = [
