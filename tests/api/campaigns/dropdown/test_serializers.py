@@ -1,14 +1,12 @@
 from iaso.test import SwaggerTestCaseMixin
 from plugins.polio.models import (
     VACCINES,
-    Campaign,
     CampaignScope,
     RoundScope,
     SubActivity,
     SubActivityScope,
 )
-from plugins.polio.models.base import normalize_vaccine_for_supply_chain
-from plugins.polio.tests.api.campaigns.dropdown.common import CampaignDropdownAPIBase
+from plugins.polio.tests.api.campaigns.dropdown.common import BASE_URL, CampaignDropdownAPIBase
 
 
 class CampaignDropdownSerializersAPITestCase(SwaggerTestCaseMixin, CampaignDropdownAPIBase):
@@ -169,13 +167,41 @@ class CampaignDropdownSerializersAPITestCase(SwaggerTestCaseMixin, CampaignDropd
         expected = sorted(["IPV", "bOPV"])
         self.assertEqual(expected, received["vaccines"])
 
-    def test_vaccines_match_the_model_properties(self):
-        """The payload against the properties it replaces, over a mix of campaign, round and
-        sub-activity scopes, a combined vaccine, an fIPV combination and a scope whose group
-        holds no org unit."""
+    def test_an_unknown_stored_value_raises(self):
+        """Stored scope values are parsed strictly: a value that isn't a known vaccine is a data
+        error, not something to show as is."""
         self.client.force_authenticate(self.user)
+        self.campaign.scopes.all().delete()
+        unknown_scope = CampaignScope.objects.create(campaign=self.campaign, vaccine="mOPV2 & bOPV")
+        unknown_scope.group.org_units.add(self.district)
 
-        for separate_scopes_per_round in [False, True]:
+        with self.assertRaises(ValueError):
+            self.client.get(BASE_URL)
+
+    def test_vaccines_of_a_mix_of_scopes(self):
+        """Campaign, round and sub-activity scopes, a legacy combination, an fIPV combination and
+        scopes whose group holds no org unit, in both scope modes."""
+        self.client.force_authenticate(self.user)
+        expected_by_mode = {
+            # Campaign scopes: mOPV2, nOPV2 & bOPV, fIPV & nOPV2 (bOPV holds no org unit). Every
+            # round gets them, round 1 also gets its sub-activity's bOPV (already there).
+            False: {
+                "campaign": ["IPV", "bOPV", "mOPV2", "nOPV2"],
+                "rounds": {
+                    1: ["IPV", "bOPV", "mOPV2", "nOPV2"],
+                    2: ["IPV", "bOPV", "mOPV2", "nOPV2"],
+                    3: ["IPV", "bOPV", "mOPV2", "nOPV2"],
+                },
+            },
+            # Round scopes: nOPV2 on round 2, bOPV on round 3 (holds no org unit). Round 1 only
+            # has its sub-activity's bOPV, which the campaign level doesn't read.
+            True: {
+                "campaign": ["nOPV2"],
+                "rounds": {1: ["bOPV"], 2: ["nOPV2"], 3: []},
+            },
+        }
+
+        for separate_scopes_per_round, expected in expected_by_mode.items():
             with self.subTest(separate_scopes_per_round=separate_scopes_per_round):
                 self.campaign.separate_scopes_per_round = separate_scopes_per_round
                 self.campaign.save()
@@ -203,19 +229,7 @@ class CampaignDropdownSerializersAPITestCase(SwaggerTestCaseMixin, CampaignDropd
                 sub_activity_scope.group.org_units.add(self.district)
 
                 received = self.get_campaign_payload()
-                campaign = Campaign.objects.get(pk=self.campaign.pk)
 
-                self.assertEqual(campaign.supply_chain_vaccines_list, received["vaccines"])
-                self.assertTrue(received["vaccines"])
-                self.assertNotIn("fIPV", received["vaccines"])
-
-                rounds_by_number = {round["number"]: round for round in received["rounds"]}
-                for round in campaign.rounds.all():
-                    with self.subTest(round=round.number):
-                        expected_vaccines = sorted(
-                            {
-                                normalize_vaccine_for_supply_chain(vaccine)
-                                for vaccine in round.single_vaccine_list_extended
-                            }
-                        )
-                        self.assertEqual(expected_vaccines, rounds_by_number[round.number]["vaccines"])
+                self.assertEqual(expected["campaign"], received["vaccines"])
+                received_by_round = {round["number"]: round["vaccines"] for round in received["rounds"]}
+                self.assertEqual(expected["rounds"], received_by_round)
