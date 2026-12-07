@@ -33,7 +33,7 @@ class Vaccine:
                 raise ValueError(f"{self.value}: a combination needs at least two vaccines")
             if any(component.is_combination for component in self.components):
                 raise ValueError(f"{self.value}: a combination is made of single vaccines")
-            expected_value = f" {COMBINATION_SEPARATOR} ".join(component.value for component in self.components)
+            expected_value = " & ".join(component.value for component in self.components)
             if self.value != expected_value:
                 raise ValueError(f"{self.value}: the value of this combination must be {expected_value!r}")
             if self.stocked_as is not None:
