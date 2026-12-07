@@ -44,5 +44,5 @@ class RoundViewSet(ModelViewSet):
             res = serializer.update(round_instance, serializer.validated_data)
             serialized_data = RoundSerializer(res).data
             return Response(serialized_data)
-        except:
+        except Exception:
             return Response(status=status.HTTP_404_NOT_FOUND)

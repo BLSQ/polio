@@ -285,8 +285,8 @@ class MailTemplate(models.Model):
                 skipped_attachements = len(list(budget_step.files.all()))
                 file_url = base_url + f.get_absolute_url()
                 attachments.append({"url": generate_auto_authentication_link(file_url, receiver), "name": f.filename})
-        for l in budget_step.links.all():
-            attachments.append({"url": l.url, "name": l.alias})
+        for link in budget_step.links.all():
+            attachments.append({"url": link.url, "name": link.alias})
 
         context = Context(
             {
