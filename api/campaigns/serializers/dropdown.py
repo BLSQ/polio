@@ -6,7 +6,7 @@ from plugins.polio.models import (
     Campaign,
     Round,
 )
-from plugins.polio.vaccines import normalize_vaccine_for_supply_chain
+from plugins.polio.vaccines.utils import normalize_vaccine_for_supply_chain
 
 
 VACCINE_LIST_SCHEMA = serializers.ListField(child=serializers.CharField(), read_only=True)

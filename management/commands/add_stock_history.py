@@ -7,7 +7,8 @@ from django.db.models import Q
 from plugins.polio.models import Round, VaccineStock
 from plugins.polio.models.base import VaccineStockHistory
 from plugins.polio.tasks.archive_vaccine_stock_for_rounds import archive_stock_for_round
-from plugins.polio.vaccines import INDIVIDUAL_VACCINES, scope_vaccines_for_individual_vaccine
+from plugins.polio.vaccines.utils import scope_vaccines_for_individual_vaccine
+from plugins.polio.vaccines.vaccines import INDIVIDUAL_VACCINES
 
 
 logger = getLogger(__name__)

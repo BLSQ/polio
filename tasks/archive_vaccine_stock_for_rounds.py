@@ -9,7 +9,8 @@ from django.utils import timezone
 from beanstalk_worker import task_decorator
 from plugins.polio.models import Round, VaccineStock, VaccineStockHistory
 from plugins.polio.models.base import VaccineStockCalculator
-from plugins.polio.vaccines import INDIVIDUAL_VACCINES, scope_vaccines_for_individual_vaccine
+from plugins.polio.vaccines.utils import scope_vaccines_for_individual_vaccine
+from plugins.polio.vaccines.vaccines import INDIVIDUAL_VACCINES
 
 
 logger = logging.getLogger(__name__)

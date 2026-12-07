@@ -8,16 +8,14 @@ from iaso.test import TestCase
 from plugins.polio.models import Campaign, CampaignType
 from plugins.polio.permissions import POLIO_BUDGET_PERMISSION
 from plugins.polio.tests.api.test import PolioTestCaseMixin
-from plugins.polio.vaccines import (
-    INDIVIDUAL_VACCINES,
-    VACCINES,
-    VACCINES_BY_VIRUS,
-    VIRUSES,
+from plugins.polio.vaccines.utils import (
     invalid_vaccines_for_virus,
     normalize_vaccine_for_supply_chain,
     scope_vaccines_for_individual_vaccine,
     supply_chain_vaccines_for_scope_vaccine,
 )
+from plugins.polio.vaccines.vaccines import INDIVIDUAL_VACCINES, VACCINES
+from plugins.polio.vaccines.viruses import VACCINES_BY_VIRUS, VIRUSES
 
 
 class CampaignTestCase(TestCase, PolioTestCaseMixin):

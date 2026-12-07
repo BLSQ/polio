@@ -1,0 +1,116 @@
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from django.core.exceptions import ValidationError
+
+from plugins.polio.vaccines.vaccines import COMBINATION_SEPARATOR, Vaccine, get_vaccine, using_stock_of
+from plugins.polio.vaccines.viruses import VACCINES_BY_VIRUS, Virus, get_virus
+
+
+DOSES_PER_VIAL_CONFIG_SLUG = "vaccine_doses_per_vial"
+
+
+def _known_vaccine(value: str) -> Vaccine | None:
+    try:
+        return get_vaccine(value)
+    except ValueError:
+        return None
+
+
+def _known_virus(value: str) -> Virus | None:
+    try:
+        return get_virus(value)
+    except ValueError:
+        return None
+
+
+def validate_scope_vaccines(virus: str | None, new_values: Iterable[str]) -> None:
+    """Raise a ValidationError if the campaign's virus doesn't allow one of the new scope vaccines.
+
+    No restriction when the virus is blank, unrestricted (PV2) or unknown (legacy rows).
+    Blank values are skipped; a value that isn't a known vaccine is reported as invalid.
+    """
+    known_virus = _known_virus(virus or "")
+    if known_virus is None or not known_virus.is_restricted:
+        return
+    invalid_values = sorted(
+        value for value in set(new_values) if value and not _is_allowed(known_virus, _known_vaccine(value))
+    )
+    if invalid_values:
+        allowed_values = ", ".join(vaccine.value for vaccine in known_virus.allowed_vaccines)
+        raise ValidationError(
+            f"Vaccine(s) {', '.join(invalid_values)} cannot be used for virus {known_virus.value}. "
+            f"Allowed: {allowed_values}"
+        )
+
+
+def _is_allowed(virus: Virus, vaccine: Vaccine | None) -> bool:
+    return vaccine is not None and virus.allows(vaccine)
+
+
+def invalid_vaccines_for_virus(virus, vaccines):
+    allowed_vaccines = VACCINES_BY_VIRUS.get(virus)
+    if not virus or allowed_vaccines is None:
+        return []
+    return sorted(vaccine for vaccine in vaccines if vaccine not in allowed_vaccines)
+
+
+# Lenient parsing of stored strings. Rows can hold values outside ALL_VACCINES (legacy or
+# free-form data), so the helpers below never raise: a token that matches no Vaccine is kept
+# as a raw string (hence `Vaccine | str`). That side goes away once parsing is strict.
+
+
+def as_vaccine(vaccine: Vaccine | str) -> Vaccine | str:
+    """The Vaccine for a Vaccine or a stored value, or the value unchanged if it matches none."""
+    if isinstance(vaccine, Vaccine):
+        return vaccine
+    return _known_vaccine(vaccine) or vaccine
+
+
+def _singles_of(value: str | None) -> tuple[Vaccine | str, ...]:
+    """The single vaccines of a stored value. An unknown value is split on the separator."""
+    known = as_vaccine(value or "")
+    if isinstance(known, Vaccine):
+        return known.singles
+    tokens = (token.strip() for token in (value or "").split(COMBINATION_SEPARATOR))
+    return tuple(as_vaccine(token) for token in tokens if token)
+
+
+def _supplied_by(single: Vaccine | str) -> tuple[Vaccine | str, ...]:
+    return single.supplied_by if isinstance(single, Vaccine) else (single,)
+
+
+def _value_of(vaccine: Vaccine | str) -> str:
+    return vaccine.value if isinstance(vaccine, Vaccine) else vaccine
+
+
+def component_values(value: str | None) -> tuple[str, ...]:
+    """The single vaccines of a stored value, as strings: "fIPV & nOPV2" -> ("fIPV", "nOPV2")."""
+    return tuple(_value_of(single) for single in _singles_of(value))
+
+
+def normalize_vaccine_for_supply_chain(vaccine: Vaccine | str) -> str:
+    """The stock a single vaccine draws on (fIPV -> IPV). Combinations and unknown values are
+    returned unchanged."""
+    known = as_vaccine(vaccine)
+    if isinstance(known, Vaccine) and not known.is_combination:
+        return known.supplied_by[0].value
+    return _value_of(vaccine)
+
+
+def scope_vaccines_for_individual_vaccine(vaccine: Vaccine | str) -> list[str]:
+    """Every stored value that draws on `vaccine`'s stock. Empty for fIPV, for a combination and
+    for an unknown value."""
+    known = as_vaccine(vaccine)
+    if not isinstance(known, Vaccine):
+        return []
+    return [value.value for value in using_stock_of(known)]
+
+
+def supply_chain_vaccines_for_scope_vaccine(scope_vaccine: str | None) -> list[str]:
+    """The stocks a stored value draws on, sorted: "fIPV & nOPV2" -> ["IPV", "nOPV2"]."""
+    stock_vaccines = {
+        _value_of(stock_vaccine) for single in _singles_of(scope_vaccine) for stock_vaccine in _supplied_by(single)
+    }
+    return sorted(stock_vaccines)

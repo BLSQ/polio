@@ -37,7 +37,8 @@ from plugins.polio.services.campaign import (
     delete_old_scopes_after_scope_level_switch,
     remove_out_of_scope_org_units_from_sub_activities,
 )
-from plugins.polio.vaccines import VACCINES_BY_VIRUS, invalid_vaccines_for_virus
+from plugins.polio.vaccines.utils import invalid_vaccines_for_virus
+from plugins.polio.vaccines.viruses import VACCINES_BY_VIRUS
 
 
 class CampaignSerializer(serializers.ModelSerializer):

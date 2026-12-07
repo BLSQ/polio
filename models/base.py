@@ -49,16 +49,15 @@ from plugins.polio.preparedness.display_utils import (
 )
 from plugins.polio.preparedness.parser import open_sheet_by_url
 from plugins.polio.preparedness.spread_cache import CachedSpread
-from plugins.polio.vaccines import (
+from plugins.polio.vaccines.utils import (
     DOSES_PER_VIAL_CONFIG_SLUG,
-    INDIVIDUAL_VACCINES,
-    VACCINES,
-    VIRUSES,
     component_values,
     normalize_vaccine_for_supply_chain,
     scope_vaccines_for_individual_vaccine,
     supply_chain_vaccines_for_scope_vaccine,
 )
+from plugins.polio.vaccines.vaccines import INDIVIDUAL_VACCINES, VACCINES
+from plugins.polio.vaccines.viruses import VIRUSES
 
 
 REGULAR = "regular"
