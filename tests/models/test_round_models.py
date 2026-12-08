@@ -1,5 +1,7 @@
 import datetime
 
+from collections import defaultdict
+
 from django.utils import timezone
 
 from iaso import models as m
@@ -7,6 +9,7 @@ from iaso.test import APITestCase
 from plugins.polio import models as pm
 from plugins.polio.permissions import POLIO_PERMISSION
 from plugins.polio.tests.api.test import PolioTestCaseMixin
+from plugins.polio.vaccines import vaccines as v
 
 
 class RoundModelTestCase(APITestCase, PolioTestCaseMixin):
@@ -223,6 +226,17 @@ class RoundQuerySetVaccineFilterTestCase(APITestCase, PolioTestCaseMixin):
             for rnd in queryset
         ]
 
+    @staticmethod
+    def rounds_by_campaign(rounds):
+        """{obr_name: [round numbers]} of `rounds`."""
+        received = defaultdict(list)
+        for rnd in rounds.order_by("number"):
+            received[rnd.campaign.obr_name].append(rnd.number)
+        return dict(received)
+
+    def received_rounds_by_campaign(self, vaccine_name):
+        return self.rounds_by_campaign(pm.Round.objects.filter_by_vaccine_name(vaccine_name))
+
     def test_expands_an_individual_vaccine_onto_the_scope_values_containing_it(self):
         received_rounds = pm.Round.objects.filter_by_vaccine_name("IPV")
 
@@ -269,3 +283,85 @@ class RoundQuerySetVaccineFilterTestCase(APITestCase, PolioTestCaseMixin):
         self.assertEqual(
             {"COMBINATION_COUNTRY", "ROUND_SCOPE_COUNTRY"}, {c["label"] for c in received_data["countries"]}
         )
+
+    def test_fipv_is_filtered_as_ipv(self):
+        """fIPV is administered from the IPV stock: filtering on it returns every round using that stock."""
+        expected = {"COMBINATION": [1, 2, 3], "ROUND_SCOPE": [1]}
+        self.assertEqual(expected, self.received_rounds_by_campaign("IPV"))
+        self.assertEqual(expected, self.received_rounds_by_campaign("fIPV"))
+
+    def test_a_combination_matches_the_scopes_using_all_of_its_stock_vaccines(self):
+        self.create_scoped_campaign("IPV_NOPV2_BOPV", "IPV & nOPV2 & bOPV")
+        self.create_scoped_campaign("IPV_BOPV", "IPV & bOPV")
+
+        expected = {"COMBINATION": [1, 2, 3], "IPV_NOPV2_BOPV": [1, 2, 3]}
+        for vaccine_name in ["IPV & nOPV2", "fIPV & nOPV2"]:
+            with self.subTest(vaccine_name=vaccine_name):
+                self.assertEqual(expected, self.received_rounds_by_campaign(vaccine_name))
+
+    def test_a_legacy_combination_scope_matches_each_of_its_stock_vaccines(self):
+        self.create_scoped_campaign("LEGACY", "nOPV2 & bOPV")
+
+        expected_by_vaccine_name = {
+            "nOPV2": {"COMBINATION": [1, 2, 3], "LEGACY": [1, 2, 3]},
+            "bOPV": {"LEGACY": [1, 2, 3], "ROUND_SCOPE": [2]},
+            "nOPV2 & bOPV": {"LEGACY": [1, 2, 3]},
+        }
+        for vaccine_name, expected in expected_by_vaccine_name.items():
+            with self.subTest(vaccine_name=vaccine_name):
+                self.assertEqual(expected, self.received_rounds_by_campaign(vaccine_name))
+
+    def test_round_scopes_are_ignored_when_the_campaign_uses_campaign_scopes(self):
+        """The other way round is `test_does_not_match_a_vaccine_no_combination_contains`: ROUND_SCOPE
+        keeps the mOPV2 campaign scope it was created with."""
+        campaign = self.create_scoped_campaign("STALE_ROUND_SCOPE", "mOPV2")
+        self.add_scope_to_round(
+            rnd=campaign.rounds.get(number=1),
+            org_units=[],
+            vaccine="IPV",
+            source_version=self.source_version,
+        )
+
+        self.assertNotIn("STALE_ROUND_SCOPE", self.received_rounds_by_campaign("IPV"))
+        self.assertEqual([1, 2, 3], self.received_rounds_by_campaign("mOPV2")["STALE_ROUND_SCOPE"])
+
+    def test_unknown_and_blank_values_match_nothing(self):
+        for vaccine_name in [None, "", "foo", "ipv", "mOPV2 & bOPV"]:
+            with self.subTest(vaccine_name=vaccine_name):
+                self.assertEqual({}, self.received_rounds_by_campaign(vaccine_name))
+
+    def test_a_value_that_is_not_exactly_a_stored_one_matches_nothing(self):
+        """No lenient parsing: a reordered, unspaced or padded value is unknown."""
+        self.assertTrue(self.received_rounds_by_campaign("IPV & nOPV2"))
+        for vaccine_name in ["nOPV2 & IPV", "IPV&nOPV2", " IPV ", "IPV "]:
+            with self.subTest(vaccine_name=vaccine_name):
+                self.assertEqual({}, self.received_rounds_by_campaign(vaccine_name))
+
+    def test_with_scope_vaccines_matches_the_values_exactly(self):
+        """No expansion: an IPV scope value doesn't match the `fIPV & nOPV2` campaign scope."""
+        received = self.rounds_by_campaign(pm.Round.objects.with_scope_vaccines([v.IPV]))
+
+        self.assertEqual({"ROUND_SCOPE": [1]}, received)
+
+    def test_with_scope_vaccines_matches_any_of_the_values(self):
+        received = self.rounds_by_campaign(pm.Round.objects.with_scope_vaccines([v.FIPV_NOPV2, v.BOPV]))
+
+        self.assertEqual({"COMBINATION": [1, 2, 3], "ROUND_SCOPE": [2]}, received)
+
+    def test_with_scope_vaccines_follows_the_scope_mode(self):
+        """ROUND_SCOPE keeps its mOPV2 campaign scope but uses round scopes."""
+        received = self.rounds_by_campaign(pm.Round.objects.with_scope_vaccines([v.MOPV2]))
+
+        self.assertEqual({"UNRELATED": [1, 2, 3]}, received)
+
+    def test_with_scope_vaccines_returns_each_round_once(self):
+        campaign = self.create_scoped_campaign("TWO_SCOPES", "IPV")
+        self.add_campaign_scope(campaign, "IPV & bOPV")
+
+        received = list(pm.Round.objects.with_scope_vaccines([v.IPV, v.IPV_BOPV]).filter(campaign=campaign))
+
+        self.assertEqual(3, len(received))
+        self.assertEqual(3, len(set(received)))
+
+    def test_with_no_scope_vaccine_matches_nothing(self):
+        self.assertFalse(pm.Round.objects.with_scope_vaccines([]).exists())
