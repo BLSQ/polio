@@ -1,3 +1,5 @@
+import contextlib
+
 from django.db.transaction import atomic
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -35,7 +37,8 @@ from plugins.polio.services.campaign import (
     delete_old_scopes_after_scope_level_switch,
     remove_out_of_scope_org_units_from_sub_activities,
 )
-from plugins.polio.vaccines import VACCINES_BY_VIRUS, invalid_vaccines_for_virus
+from plugins.polio.vaccines.utils import invalid_vaccines_for_virus
+from plugins.polio.vaccines.viruses import VACCINES_BY_VIRUS
 
 
 class CampaignSerializer(serializers.ModelSerializer):
@@ -315,10 +318,8 @@ class CampaignSerializer(serializers.ModelSerializer):
                 if round.campaign != instance:
                     raise serializers.ValidationError({"rounds": "round is attached to a different campaign"})
             elif round_data.get("number", None) is not None:
-                try:
+                with contextlib.suppress(Round.DoesNotExist):
                     round = instance.rounds.get(number=round_data.get("number"))
-                except Round.DoesNotExist:
-                    pass
             # we pop the campaign since we use the set afterward which will also remove the deleted one
             round_data.pop("campaign", None)
             scopes = round_data.pop("scopes", [])

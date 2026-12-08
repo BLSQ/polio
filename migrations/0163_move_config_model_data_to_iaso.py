@@ -9,7 +9,7 @@ def move_polio_configs_to_iaso(apps, schema_editor):
         try:
             new_config = IasoConfig.objects.create(slug=polio_config.slug, content=polio_config.content)
             new_config.users.set(polio_config.users.all())
-        except:
+        except Exception:
             prefixed_slug = f"polio_{polio_config.slug}"
             new_config = IasoConfig.objects.create(slug=prefixed_slug, content=polio_config.content)
             new_config.users.set(polio_config.users.all())
@@ -23,7 +23,7 @@ def move_iaso_configs_back_to_polio(apps, schema_editor):
         try:
             restored_config = PolioConfig.objects.create(slug=iaso_config.slug, content=iaso_config.content)
             restored_config.users.set(iaso_config.users.all())
-        except:
+        except Exception:
             prefixed_slug = f"iaso_{iaso_config.slug}"
             restored_config = PolioConfig.objects.create(
                 slug=prefixed_slug, users=iaso_config.users, content=iaso_config.content

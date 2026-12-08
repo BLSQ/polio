@@ -9,7 +9,8 @@ from django.utils import timezone
 from beanstalk_worker import task_decorator
 from plugins.polio.models import Round, VaccineStock, VaccineStockHistory
 from plugins.polio.models.base import VaccineStockCalculator
-from plugins.polio.vaccines import INDIVIDUAL_VACCINES, scope_vaccines_for_individual_vaccine
+from plugins.polio.vaccines.utils import scope_vaccines_for_individual_vaccine
+from plugins.polio.vaccines.vaccines import INDIVIDUAL_VACCINES
 
 
 logger = logging.getLogger(__name__)
@@ -67,7 +68,7 @@ def archive_vaccine_stock_for_rounds(date=None, country=None, campaign=None, vac
         vax_rounds_qs = rounds_qs.filter(
             (Q(campaign__separate_scopes_per_round=False) & Q(campaign__scopes__vaccine__in=scope_vaccines))
             | (Q(campaign__separate_scopes_per_round=True) & Q(scopes__vaccine__in=scope_vaccines))
-        )
+        ).distinct()
 
         # Exclude rounds that already have a history entry for this vaccine
         vax_dict[vax] = vax_rounds_qs.exclude(

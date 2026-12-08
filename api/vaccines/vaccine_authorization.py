@@ -191,11 +191,10 @@ class VaccineAuthorizationViewSet(ModelViewSet):
         # Because otherwise we get bugs left and right. This was done as part of a hotfix and should be cleaned up
         # POLIO-1247
         country = str(self.request.data.get("country", None))
-        if not self.request.user.is_superuser:
-            if country not in [
-                str(ou.id) for ou in OrgUnit.objects.filter_for_user_and_app_id(self.request.user, None)
-            ]:
-                raise serializers.ValidationError({"Error": "You don't have access to this org unit."})
+        if not self.request.user.is_superuser and country not in [
+            str(ou.id) for ou in OrgUnit.objects.filter_for_user_and_app_id(self.request.user, None)
+        ]:
+            raise serializers.ValidationError({"Error": "You don't have access to this org unit."})
 
         return super().create(request)
 
@@ -239,9 +238,12 @@ class VaccineAuthorizationViewSet(ModelViewSet):
                 country=country, account=self.request.user.iaso_profile.account, deleted_at__isnull=True
             ).last()
 
-            if last_entry_date_check and last_entry:
-                if last_entry_date_check.expiration_date > last_entry.expiration_date:
-                    return Response(response)
+            if (
+                last_entry_date_check
+                and last_entry
+                and last_entry_date_check.expiration_date > last_entry.expiration_date
+            ):
+                return Response(response)
 
             if last_validated_or_expired and next_expiration_auth:
                 vacc_auth = {

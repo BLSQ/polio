@@ -19,7 +19,7 @@ from plugins.polio.models import (
 from plugins.polio.models.base import CampaignType, ReasonForDelay
 from plugins.polio.preparedness.spreadsheet_manager import *
 from plugins.polio.tests.api.test import PolioTestCaseMixin
-from plugins.polio.vaccines import VACCINES_BY_VIRUS
+from plugins.polio.vaccines.viruses import VACCINES_BY_VIRUS
 
 
 class UpdateCampaignAPITestCase(APITestCase, PolioTestCaseMixin):

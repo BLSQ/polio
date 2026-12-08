@@ -1,12 +1,14 @@
+from __future__ import annotations
+
 import datetime
 import enum
 import json
 import math
-import typing
 
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import date
-from typing import Any, Optional, Union
+from typing import Any
 from uuid import uuid4
 
 import django.db.models.manager
@@ -49,16 +51,15 @@ from plugins.polio.preparedness.display_utils import (
 )
 from plugins.polio.preparedness.parser import open_sheet_by_url
 from plugins.polio.preparedness.spread_cache import CachedSpread
-from plugins.polio.vaccines import (
+from plugins.polio.vaccines.utils import (
     DOSES_PER_VIAL_CONFIG_SLUG,
-    INDIVIDUAL_VACCINES,
-    VACCINES,
-    VIRUSES,
-    get_scope_vaccine,
+    individual_vaccines,
     normalize_vaccine_for_supply_chain,
     scope_vaccines_for_individual_vaccine,
     supply_chain_vaccines_for_scope_vaccine,
 )
+from plugins.polio.vaccines.vaccines import INDIVIDUAL_VACCINES, VACCINES
+from plugins.polio.vaccines.viruses import VIRUSES
 
 
 REGULAR = "regular"
@@ -140,6 +141,12 @@ def make_group_round_scope():
     return Group.objects.create(name="hidden roundScope")
 
 
+def single_vaccine_values(vaccines: Iterable[str | None]) -> list[str]:
+    """The single vaccines of stored scope values, sorted: ["fIPV & nOPV2", ""] -> ["fIPV", "nOPV2"].
+    fIPV stays fIPV, blank values are skipped, an unknown value raises ValueError."""
+    return sorted(vaccine.value for vaccine in individual_vaccines(vaccines))
+
+
 class RoundScope(models.Model):
     "Scope (selection of orgunit) for a round and vaccines"
 
@@ -186,7 +193,7 @@ class CampaignScope(models.Model):
 
 
 class RoundDateHistoryEntryQuerySet(models.QuerySet):
-    def filter_for_user(self, user: Union[User, AnonymousUser]):
+    def filter_for_user(self, user: User | AnonymousUser):
         from plugins.polio.models import Campaign
 
         campaigns = Campaign.objects.filter_for_user(user)  # type: ignore
@@ -306,7 +313,7 @@ class RoundQuerySet(models.QuerySet):
             .distinct()
         )
 
-    def filter_for_user(self: QuerySet, user: Union[User, AnonymousUser]):
+    def filter_for_user(self: QuerySet, user: User | AnonymousUser):
         campaigns_for_user = Campaign.objects.filter_for_user(user)
         return self.filter(campaign__in=campaigns_for_user)
 
@@ -370,8 +377,7 @@ class SubActivity(models.Model):
 
     @property
     def single_vaccine_list(self):
-        vaccines = set(self.vaccine_list)
-        return sorted(list(Campaign.split_combined_vaccines(vaccines)))
+        return single_vaccine_values(self.vaccine_list)
 
     @property
     def single_vaccine_names(self):
@@ -527,8 +533,7 @@ class Round(models.Model):
 
     @property
     def single_vaccine_list(self):
-        vaccines = set(self.vaccine_list)
-        return sorted(list(Campaign.split_combined_vaccines(vaccines)))
+        return single_vaccine_values(self.vaccine_list)
 
     @property
     def vaccine_names(self):
@@ -537,7 +542,7 @@ class Round(models.Model):
 
     @property
     def single_vaccine_names(self):
-        """Vaccines used for the round, splitting type bOPV & nOPV2 into it's component vaccines.
+        """Vaccines used for the round, combinations split into their single vaccines.
         In string form for easy use in API.
         Not including sub-activities"""
         return ", ".join(sorted(list(self.single_vaccine_list)))
@@ -557,7 +562,7 @@ class Round(models.Model):
 
     @property
     def subactivities_single_vaccine_list(self):
-        return sorted(list(Campaign.split_combined_vaccines(set(self.subactivities_vaccine_list))))
+        return single_vaccine_values(self.subactivities_vaccine_list)
 
     @property
     def subactivities_vaccine_names(self):
@@ -577,7 +582,7 @@ class Round(models.Model):
 
     @property
     def single_vaccine_list_extended(self):
-        return sorted(list(Campaign.split_combined_vaccines(set(self.vaccine_list_extended))))
+        return single_vaccine_values(self.vaccine_list_extended)
 
     @property
     def vaccine_names_extended(self):
@@ -616,7 +621,7 @@ class CampaignType(models.Model):
 
 
 class CampaignQuerySet(models.QuerySet):
-    def filter_for_user(self, user: Union[User, AnonymousUser]):
+    def filter_for_user(self, user: User | AnonymousUser):
         qs = self
         if user.is_authenticated:
             # Authenticated users only get campaigns linked to their account
@@ -644,8 +649,8 @@ class Campaign(SoftDeletableModel):
     objects = models.Manager.from_queryset(CampaignQuerySet)()
     polio_objects = PolioCampaignManager.from_queryset(CampaignQuerySet)()
 
-    scopes: "django.db.models.manager.RelatedManager[CampaignScope]"
-    rounds: "django.db.models.manager.RelatedManager[Round]"
+    scopes: django.db.models.manager.RelatedManager[CampaignScope]
+    rounds: django.db.models.manager.RelatedManager[Round]
     id = models.UUIDField(default=uuid4, primary_key=True, editable=False)
     account = models.ForeignKey("iaso.account", on_delete=models.CASCADE, related_name="campaigns")
     epid = models.CharField(default=None, max_length=255, null=True, blank=True)
@@ -1000,13 +1005,8 @@ class Campaign(SoftDeletableModel):
 
     @property
     def campaign_level_single_vaccines_list(self):
-        """Same as self.campaign_level_vaccines_list, but the vaccine type nOPV2&bOPV2 is split.
-        So a campaign with nOPV2 and nOPV2&bOPV2 in its scopes will only have 2 elements in the list.
-        Useful when dealing with actual vaccines, eg: vaccine stocks
-
-        """
-        vaccines = set(self.campaign_level_vaccines_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
+        """Same as self.campaign_level_vaccines_list, with combinations split into their single vaccines."""
+        return single_vaccine_values(self.campaign_level_vaccines_list)
 
     @property
     def round_level_vaccines_list(self):
@@ -1030,12 +1030,8 @@ class Campaign(SoftDeletableModel):
 
     @property
     def round_level_single_vaccines_list(self):
-        """Same as self.round_level_vaccines_list, but the vaccine type nOPV2&bOPV2 is split.
-        So a campaign with nOPV2 and nOPV2&bOPV2 in its scopes will only have 2 elements in the list.
-        Useful when dealing with actual vaccines, eg: vaccine stocks
-        """
-        vaccines = set(self.round_level_vaccines_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
+        """Same as self.round_level_vaccines_list, with combinations split into their single vaccines."""
+        return single_vaccine_values(self.round_level_vaccines_list)
 
     @property
     def sub_activity_level_vaccines_list(self):
@@ -1056,13 +1052,8 @@ class Campaign(SoftDeletableModel):
 
     @property
     def sub_activity_level_single_vaccines_list(self):
-        """Same as self.sub_activity_level_vaccines_list, but the vaccine type nOPV2&bOPV2 is split.
-        So a campaign with nOPV2 and nOPV2&bOPV2 in its scopes will only have 2 elements in the list.
-        Useful when dealing with actual vaccines, eg: vaccine stocks
-
-        """
-        vaccines = set(self.sub_activity_level_vaccines_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
+        """Same as self.sub_activity_level_vaccines_list, with combinations split into their single vaccines."""
+        return single_vaccine_values(self.sub_activity_level_vaccines_list)
 
     @property
     def vaccines_extended_list(self):
@@ -1081,23 +1072,13 @@ class Campaign(SoftDeletableModel):
 
     @property
     def single_vaccines_extended_list(self):
-        """Same as self.vaccines_extended_list, but the vaccine type nOPV2&bOPV2 is split.
-        So a campaign with nOPV2 and nOPV2&bOPV2 in its scopes will only have 2 elements in the list.
-        Useful when dealing with actual vaccines, eg: vaccine stocks
-        """
-        vaccines = set(self.vaccines_extended_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
-
-    @property
-    def supply_chain_vaccines_list(self):
-        """single_vaccines_extended_list seen by supply chain and stock: fIPV counted as IPV."""
-        return sorted({normalize_vaccine_for_supply_chain(v) for v in self.single_vaccines_extended_list})
+        """Same as self.vaccines_extended_list, with combinations split into their single vaccines."""
+        return single_vaccine_values(self.vaccines_extended_list)
 
     @property
     def single_vaccines_full_list(self):
-        """Same as self.single_vaccines_full_list, but includes sub_activities"""
-        vaccines = set(self.vaccines_full_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
+        """Same as self.vaccines_full_list, with combinations split into their single vaccines."""
+        return single_vaccine_values(self.vaccines_full_list)
 
     # deprecated
     # equivalent to vaccines_extended
@@ -1121,13 +1102,6 @@ class Campaign(SoftDeletableModel):
     @property
     def single_vaccines_full(self):
         return ", ".join(self.single_vaccines_full_list)
-
-    @staticmethod
-    def split_combined_vaccines(vaccines):
-        single_vaccines = set()
-        for vaccine in vaccines:
-            single_vaccines.update(get_scope_vaccine(vaccine).tokens)
-        return single_vaccines
 
     def update_geojson_field(self):
         "Update the geojson field on the campaign DOES NOT TRIGGER the save() you have to do it manually"
@@ -1531,9 +1505,7 @@ class VaccineArrivalReport(models.Model):
 
 
 class VaccineStockQuerySet(models.QuerySet):
-    def filter_for_user_and_app_id(
-        self, user: typing.Union[User, AnonymousUser, None], app_id: typing.Optional[str] = None
-    ):
+    def filter_for_user_and_app_id(self, user: User | AnonymousUser | None, app_id: str | None = None):
         queryset = self
         if user and user.is_anonymous and app_id is None:
             return self.none()
@@ -1588,7 +1560,7 @@ class VaccineStock(models.Model):
 
 
 class VaccineStockHistoryQuerySet(models.QuerySet):
-    def filter_for_user(self, user: Optional[Union[User, AnonymousUser]]):
+    def filter_for_user(self, user: User | AnonymousUser | None):
         if not user or not user.is_authenticated:
             raise UserNotAuthError("User not Authenticated")
 
@@ -2102,7 +2074,7 @@ class NotificationXlsxImporter:
 
         return countries_cache, regions_cache, districts_cache
 
-    def find_org_unit_in_caches(self, country_name: str, region_name: str, district_name: str) -> Union[None, OrgUnit]:
+    def find_org_unit_in_caches(self, country_name: str, region_name: str, district_name: str) -> None | OrgUnit:
         from plugins.polio.api.common import find_orgunit_in_cache
 
         if not self.countries_cache:
@@ -2123,7 +2095,7 @@ class NotificationXlsxImporter:
     def clean_str(self, data: Any) -> str:
         return str(data).strip()
 
-    def clean_date(self, data: Any) -> Union[None, datetime.date]:
+    def clean_date(self, data: Any) -> None | datetime.date:
         try:
             return data.date()
         except AttributeError:

@@ -61,15 +61,20 @@ def check_total_doses_requested(vaccine_authorization, nOPV2_rounds, current_cam
                 existing_nopv2_rounds.append(r)
 
         for r in existing_nopv2_rounds:
-            if r.started_at and r.doses_requested:
-                if vaccine_authorization.start_date <= r.started_at <= vaccine_authorization.expiration_date:
-                    total_doses_requested_for_campaigns += r.doses_requested
+            if (
+                r.started_at
+                and r.doses_requested
+                and vaccine_authorization.start_date <= r.started_at <= vaccine_authorization.expiration_date
+            ):
+                total_doses_requested_for_campaigns += r.doses_requested
 
         total_doses_requested = 0
         for c_round in nOPV2_rounds:
-            if c_round.doses_requested is not None:
-                if c_round.started_at >= vaccine_authorization.start_date <= vaccine_authorization.expiration_date:
-                    total_doses_requested += c_round.doses_requested
+            if (
+                c_round.doses_requested is not None
+                and c_round.started_at >= vaccine_authorization.start_date <= vaccine_authorization.expiration_date
+            ):
+                total_doses_requested += c_round.doses_requested
 
         if total_doses_requested + total_doses_requested_for_campaigns > vaccine_authorization.quantity:
             message = f"The total of doses requested {total_doses_requested} is superior to the autorized doses for this campaign {vaccine_authorization.quantity}."

@@ -114,7 +114,7 @@ def setup_multilingual_sheets(config_for_country, campaign):
     alt_names = {}
     if alt_configs is not None:
         # Generate alt spreadsheets to copy from
-        for alt_lang in alt_configs.keys():
+        for alt_lang in alt_configs:
             alt_sheets[alt_lang] = create_spreadsheet(campaign.obr_name, alt_lang.upper(), config_for_country)
         for key, value in alt_configs.items():
             for config in value:
@@ -172,9 +172,8 @@ def copy_protected_range_to_sheet(template_protected_ranges, new_sheet):
         #  The original editors list from the template is keep otherwise the protection is listed but don't actually
         #  prevent edition. Seems a bug in Google Sheet, probably related to the fact that the new owner is a Service
         #  Account.
-        if new_protected_range.get("warningOnly"):
-            if "editors" in new_protected_range:
-                del new_protected_range["editors"]
+        if new_protected_range.get("warningOnly") and "editors" in new_protected_range:
+            del new_protected_range["editors"]
         new_protected_range["range"]["sheetId"] = new_sheet_id
         if "unprotectedRanges" in new_protected_range:
             for unprotected_range in new_protected_range["unprotectedRanges"]:

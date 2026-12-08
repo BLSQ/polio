@@ -68,7 +68,7 @@ class RefreshLQASIMDataPostSerializer(ExternalTaskPostSerializer):
                 user_has_access = OrgUnit.objects.filter_for_user(user).filter(id=country_id).count() > 0
                 if not user_has_access:
                     error["id_field"] = NO_AUTHORIZED_COUNTRY_ERROR_MESSAGE
-            except:
+            except Exception:
                 error["id_field"] = f"Expected int, got {country_id}"
         if error:
             raise serializers.ValidationError(error)

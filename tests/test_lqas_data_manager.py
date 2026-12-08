@@ -258,9 +258,8 @@ class LqasDataManagerTestCase(TestCase):
             }
         }
 
-        with patch.object(manager.logger, "warning") as mock_warning:
-            with patch.object(manager.logger, "info") as mock_info:
-                manager.parse_json_and_create_lqas_activities(data_with_nonexistent_round)
+        with patch.object(manager.logger, "warning") as mock_warning, patch.object(manager.logger, "info") as mock_info:
+            manager.parse_json_and_create_lqas_activities(data_with_nonexistent_round)
 
         # Verify warning was logged
         mock_warning.assert_any_call("Could not add LQAS data for Nonexistent Campaign Round 999: Round not found")
@@ -293,9 +292,8 @@ class LqasDataManagerTestCase(TestCase):
             }
         }
 
-        with patch.object(manager.logger, "warning") as mock_warning:
-            with patch.object(manager.logger, "info") as mock_info:
-                manager.parse_json_and_create_lqas_activities(data_with_nonexistent_district)
+        with patch.object(manager.logger, "warning") as mock_warning, patch.object(manager.logger, "info") as mock_info:
+            manager.parse_json_and_create_lqas_activities(data_with_nonexistent_district)
 
         # Verify warning was logged
         mock_warning.assert_any_call("No district found for Nonexistent District, id:99999 ")

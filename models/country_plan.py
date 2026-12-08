@@ -13,7 +13,7 @@ from iaso.utils.models.soft_deletable import (
     OnlyDeletedSoftDeletableManager,
     SoftDeletableModel,
 )
-from plugins.polio.vaccines import VACCINES
+from plugins.polio.vaccines.vaccines import VACCINES
 
 
 class CountryPlanQuerySet(QuerySet):

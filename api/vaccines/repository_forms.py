@@ -21,12 +21,12 @@ from plugins.polio.models import (
     VaccineRequestForm,
     VaccineRequestFormType,
 )
-from plugins.polio.vaccines import (
-    INDIVIDUAL_VACCINES,
+from plugins.polio.vaccines.utils import (
     normalize_vaccine_for_supply_chain,
     scope_vaccines_for_individual_vaccine,
     supply_chain_vaccines_for_scope_vaccine,
 )
+from plugins.polio.vaccines.vaccines import INDIVIDUAL_VACCINES
 
 
 class VaccineReportingFilterBackend(filters.BaseFilterBackend):

@@ -129,7 +129,7 @@ def handle_ona_request_with_key(request, key, country_id=None):
                 res.append(form)
                 form_count += 1
 
-                success = form["facility_id"] != None and form["campaign_id"] != None
+                success = form["facility_id"] is not None and form["campaign_id"] is not None
                 stats_key = "ok" if success else "failure"
                 stats["alltime"][stats_key][country.name] = stats["alltime"][stats_key][country.name] + 1
                 if (timezone.now().date() - today).days <= 7:

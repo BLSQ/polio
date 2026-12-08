@@ -26,7 +26,7 @@ from plugins.polio.permissions import (
     POLIO_VACCINE_STOCK_MANAGEMENT_READ_PERMISSION,
     POLIO_VACCINE_STOCK_MANAGEMENT_WRITE_PERMISSION,
 )
-from plugins.polio.vaccines import DOSES_PER_VIAL_CONFIG_SLUG
+from plugins.polio.vaccines.utils import DOSES_PER_VIAL_CONFIG_SLUG
 
 
 @extend_schema(tags=["Polio - Vaccine stock management"])
@@ -310,7 +310,7 @@ class VaccineStockManagementViewSet(ModelViewSet):
             return Response("stock id not provided", status=status.HTTP_400_BAD_REQUEST)
         try:
             stock_id = int(stock_id)
-        except:
+        except Exception:
             return Response("stock id must be a number", status=status.HTTP_400_BAD_REQUEST)
 
         vaccine_stock = VaccineStock.objects.filter(id=stock_id).first()

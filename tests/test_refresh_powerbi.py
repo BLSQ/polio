@@ -134,7 +134,7 @@ class RefreshPowerBITestCase(APITestCase):
         hasException = False
         try:
             monitor_task_and_raise_if_fail(dataset_config, task)
-        except:
+        except Exception:
             hasException = True
         self.assertFalse(hasException)
 

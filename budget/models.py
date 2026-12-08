@@ -35,7 +35,7 @@ BudgetManager = models.Manager.from_queryset(BudgetStepQuerySet)
 # source : https://stackoverflow.com/questions/29034721/check-if-model-field-exists-in-django
 def model_field_exists(campaign, field):
     campaign_fields = dir(campaign)
-    return True if field in campaign_fields else False
+    return field in campaign_fields
 
 
 class BudgetProcess(SoftDeletableModel):
@@ -285,8 +285,8 @@ class MailTemplate(models.Model):
                 skipped_attachements = len(list(budget_step.files.all()))
                 file_url = base_url + f.get_absolute_url()
                 attachments.append({"url": generate_auto_authentication_link(file_url, receiver), "name": f.filename})
-        for l in budget_step.links.all():
-            attachments.append({"url": l.url, "name": l.alias})
+        for link in budget_step.links.all():
+            attachments.append({"url": link.url, "name": link.alias})
 
         context = Context(
             {

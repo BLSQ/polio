@@ -66,10 +66,9 @@ class VaccineStockPermission(permissions.BasePermission):
             )
 
         # For write operations, require appropriate permissions
-        if request.user.has_perm(self.admin_perm.full_name()) or request.user.has_perm(self.non_admin_perm.full_name()):
-            return True
-
-        return False
+        return bool(
+            request.user.has_perm(self.admin_perm.full_name()) or request.user.has_perm(self.non_admin_perm.full_name())
+        )
 
     def has_object_permission(self, request, view, obj):
         # Users with write permission can do anything
@@ -152,10 +151,9 @@ class VaccineStockEarmarkPermission(permissions.BasePermission):
             )
 
         # For write operations, require appropriate permissions
-        if request.user.has_perm(self.admin_perm.full_name()) or request.user.has_perm(self.non_admin_perm.full_name()):
-            return True
-
-        return False
+        return bool(
+            request.user.has_perm(self.admin_perm.full_name()) or request.user.has_perm(self.non_admin_perm.full_name())
+        )
 
     def has_object_permission(self, request, view, obj):
         # Users with write permission can do anything
@@ -187,7 +185,4 @@ class VaccineStockEarmarkPermission(permissions.BasePermission):
             return request.method in ["GET", "HEAD", "OPTIONS"]
 
         # Users without any permission can read anything
-        if request.method in ["GET", "HEAD", "OPTIONS"]:
-            return True
-
-        return False
+        return request.method in ["GET", "HEAD", "OPTIONS"]

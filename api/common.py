@@ -45,9 +45,7 @@ def lqasim_day_in_round(current_round, today, kind, campaign, country):
     # Temporary answer to question above
     if reference_end_date <= reference_start_date:
         reference_end_date = reference_start_date + timedelta(days=+10)
-    if campaign.country_id == country.id and reference_start_date <= today <= reference_end_date:
-        return True
-    return False
+    return bool(campaign.country_id == country.id and reference_start_date <= today <= reference_end_date)
 
 
 def find_lqas_im_campaign(campaigns, today, country, round_number: Optional[int], kind):
@@ -96,10 +94,10 @@ def convert_dicts_to_table(list_of_dicts):
     values = [keys]
 
     for d in list_of_dicts:
-        l = []
+        li = []
         for k in keys:
-            l.append(d.get(k, None))
-        values.append(l)
+            li.append(d.get(k, None))
+        values.append(li)
 
     return values
 
@@ -167,9 +165,8 @@ def determine_status_for_district(district_data):
         return LQASStatus.InScope
     checked = district_data["total_child_checked"]
     marked = district_data["total_child_fmd"]
-    if checked == 60:
-        if marked > 56:
-            return LQASStatus.Pass
+    if checked == 60 and marked > 56:
+        return LQASStatus.Pass
     return LQASStatus.Fail
 
 
@@ -180,7 +177,7 @@ def reduce_to_country_status(total, current):
         total["total"] = 0
     try:
         index = int(current[0])
-    except:
+    except Exception:
         index = 0
     if index == 1:
         total["passed"] = total["passed"] + 1
@@ -261,6 +258,6 @@ def make_orgunits_cache(orgunits):
     for f in orgunits:
         if f.aliases:
             for a in f.aliases:
-                if not f.name.lower().strip() == a.lower().strip():
+                if f.name.lower().strip() != a.lower().strip():
                     cache_dict[a.lower().strip()].append(f)
     return cache_dict

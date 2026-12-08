@@ -6,7 +6,7 @@ from django.utils.timezone import now
 from iaso.models import Account, DataSource, Group, OrgUnit, OrgUnitType, SourceVersion
 from iaso.test import APITestCase
 from plugins.polio.models import Campaign, Round, SubActivity, SubActivityScope
-from plugins.polio.vaccines import VACCINES_BY_VIRUS
+from plugins.polio.vaccines.viruses import VACCINES_BY_VIRUS
 
 
 BASE_URL = "/api/polio/campaigns_subactivities/"
