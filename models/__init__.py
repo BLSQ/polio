@@ -3,6 +3,7 @@ from .base import (
     VACCINES,
     Campaign,
     CampaignGroup,
+    CampaignScope,
     CampaignType,
     CountryUsersGroup,
     DelayReasons,
@@ -11,6 +12,7 @@ from .base import (
     IncidentReport,
     Notification,
     NotificationImport,
+    NotificationXlsxImporter,
     OutgoingStockMovement,
     ReasonForDelay,
     Round,
@@ -22,20 +24,17 @@ from .base import (
     URLCache,
     VaccineArrivalReport,
     VaccineAuthorization,
-    CampaignScope,
     VaccinePreAlert,
     VaccineRequestForm,
     VaccineStock,
     VaccineStockHistory,
     create_polio_notifications_async,
-    NotificationXlsxImporter,
 )
 from .chronogram import Chronogram, ChronogramTask, ChronogramTemplateTask
 
 
 __all__ = [
     "PAYMENT",
-    "NotificationXlsxImporter",
     "VACCINES",
     "Campaign",
     "CampaignGroup",
@@ -57,6 +56,7 @@ __all__ = [
     "Notification",
     "NotificationImport",
     "NotificationImport",
+    "NotificationXlsxImporter",
     "OutgoingStockMovement",
     "OutgoingStockMovement",
     "ReasonForDelay",
