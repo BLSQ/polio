@@ -1,7 +1,8 @@
+from logging import getLogger
+
 from rest_framework import serializers
 
-from iaso.models import Group
-from plugins.polio.preparedness.spreadsheet_manager import *
+from iaso.models import Group, OrgUnit
 
 
 logger = getLogger(__name__)

@@ -6,7 +6,6 @@ from iaso import models as m
 from iaso.test import APITestCase
 from plugins.polio.models.base import CampaignType
 from plugins.polio.permissions import POLIO_PERMISSION
-from plugins.polio.preparedness.spreadsheet_manager import *
 from plugins.polio.tests.api.test import PolioTestCaseMixin
 
 

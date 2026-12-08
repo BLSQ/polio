@@ -23,15 +23,12 @@ from plugins.polio.api.campaigns.vaccine_authorizations.utils import (
 )
 from plugins.polio.api.rounds.serializers import RoundSerializer
 from plugins.polio.api.shared_serializers import OrgUnitSerializer
-from plugins.polio.models import (
+from plugins.polio.models.base import (
     Campaign,
     CampaignGroup,
     CampaignType,
     Round,
     VaccineAuthorization,
-)
-from plugins.polio.preparedness.spreadsheet_manager import (
-    Campaign,
 )
 from plugins.polio.services.campaign import (
     delete_old_scopes_after_scope_level_switch,

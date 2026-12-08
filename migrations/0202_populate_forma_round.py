@@ -7,7 +7,6 @@ def populate_forma_round(apps, schema_editor):
     OutgoingStockMovement = apps.get_model("polio", "OutgoingStockMovement")
     Round = apps.get_model("polio", "Round")
 
-    total_movements = OutgoingStockMovement.objects.count()
     movements_with_round = 0
 
     for movement in OutgoingStockMovement.objects.all():

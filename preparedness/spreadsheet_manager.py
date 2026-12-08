@@ -21,7 +21,7 @@ from gspread.utils import Dimension, a1_range_to_grid_range, rowcol_to_a1  # typ
 from rest_framework import exceptions
 
 from iaso.models import OrgUnit
-from plugins.polio.models import Campaign, CountryUsersGroup
+from plugins.polio.models.base import Campaign, CountryUsersGroup
 from plugins.polio.preparedness.client import get_client, get_google_config
 from plugins.polio.preparedness.parser import TEMPLATE_VERSION
 

@@ -7,12 +7,11 @@ from django.utils.timezone import now
 from rest_framework.test import APIClient
 
 from iaso import models as m
-from iaso.models import Account
+from iaso.models import Account, OrgUnit
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION
 from iaso.test import APITestCase
 from plugins.polio.export_utils import format_date
 from plugins.polio.models import Campaign, ReasonForDelay, Round, RoundScope
-from plugins.polio.preparedness.spreadsheet_manager import *
 
 
 class CalendarXLSXExportAPITestCase(APITestCase):

@@ -14,10 +14,7 @@ from plugins.polio.api.calendar.filter import (
     IntegratedCampaignFilterBackend,
 )
 from plugins.polio.api.calendar.serializers import CalendarCampaignSerializerV2
-from plugins.polio.models import (
-    Campaign,
-)
-from plugins.polio.preparedness.spreadsheet_manager import (
+from plugins.polio.models.base import (
     Campaign,
 )
 

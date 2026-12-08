@@ -10,7 +10,6 @@ from plugins.polio.models import (
     Campaign,
 )
 from plugins.polio.models.base import CampaignGroup, CampaignType
-from plugins.polio.preparedness.spreadsheet_manager import *
 from plugins.polio.tests.api.campaigns.setupData import CampaignFiltersTestBase
 
 
