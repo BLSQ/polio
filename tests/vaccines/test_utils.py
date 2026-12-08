@@ -9,14 +9,14 @@ from plugins.polio.vaccines.utils import (
     invalid_vaccines_for_virus,
     normalize_vaccine_for_supply_chain,
     scope_vaccines_for_individual_vaccine,
-    stocks_used_by,
+    stock_vaccines_of,
     supply_chain_vaccines_for_scope_vaccine,
     validate_scope_vaccines,
 )
-from plugins.polio.vaccines.vaccines import using_stock_of, with_own_stock
+from plugins.polio.vaccines.vaccines import all_stock_vaccines, scope_vaccines_for
 
 
-EXPECTED_SUPPLIED_BY = {
+EXPECTED_STOCK_VACCINES = {
     v.MOPV2: (v.MOPV2,),
     v.NOPV2: (v.NOPV2,),
     v.BOPV: (v.BOPV,),
@@ -89,32 +89,32 @@ class IndividualVaccinesTestCase(SimpleTestCase):
         self.assertEqual([v.NOPV2, v.BOPV], individual_vaccines({"nOPV2 & bOPV"}))
 
 
-class StocksUsedByTestCase(SimpleTestCase):
-    """The stocks stored scope values draw on: fIPV counted as IPV, never a combination. Strict."""
+class StockVaccinesOfTestCase(SimpleTestCase):
+    """The stock vaccines of stored scope values: fIPV counted as IPV, never a combination. Strict."""
 
     def test_stocks_of_each_value(self):
-        for vaccine, expected_supplied_by in EXPECTED_SUPPLIED_BY.items():
+        for vaccine, expected_stock_vaccines in EXPECTED_STOCK_VACCINES.items():
             with self.subTest(vaccine=vaccine.value):
-                received = stocks_used_by([vaccine.value])
-                self.assertEqual(sorted(expected_supplied_by, key=v.ALL_VACCINES.index), received)
+                received = stock_vaccines_of([vaccine.value])
+                self.assertEqual(sorted(expected_stock_vaccines, key=v.ALL_VACCINES.index), received)
 
     def test_several_values_without_duplicates_in_all_vaccines_order(self):
-        received = stocks_used_by(["fIPV & nOPV2", "IPV", "nOPV2 & bOPV", "mOPV2"])
+        received = stock_vaccines_of(["fIPV & nOPV2", "IPV", "nOPV2 & bOPV", "mOPV2"])
         self.assertEqual([v.MOPV2, v.NOPV2, v.BOPV, v.IPV], received)
 
     def test_only_vaccines_with_their_own_stock(self):
-        received = stocks_used_by(vaccine.value for vaccine in v.ALL_VACCINES)
-        self.assertEqual(with_own_stock(), received)
+        received = stock_vaccines_of(vaccine.value for vaccine in v.ALL_VACCINES)
+        self.assertEqual(all_stock_vaccines(), received)
 
     def test_blank_values_are_skipped(self):
-        self.assertEqual([v.IPV], stocks_used_by(["", None, "fIPV"]))
-        self.assertEqual([], stocks_used_by(["", None]))
-        self.assertEqual([], stocks_used_by([]))
+        self.assertEqual([v.IPV], stock_vaccines_of(["", None, "fIPV"]))
+        self.assertEqual([], stock_vaccines_of(["", None]))
+        self.assertEqual([], stock_vaccines_of([]))
 
     def test_an_unknown_value_raises(self):
         for value in ["XYZ", "mOPV2 & bOPV", "nOPV2&bOPV", "&", "ipv"]:
             with self.subTest(value=value), self.assertRaises(ValueError):
-                stocks_used_by(["bOPV", value])
+                stock_vaccines_of(["bOPV", value])
 
 
 class LenientStoredValueHelpersTestCase(SimpleTestCase):
@@ -169,9 +169,9 @@ class LenientStoredValueHelpersTestCase(SimpleTestCase):
         self.assertEqual("fIPV & nOPV2", normalize_vaccine_for_supply_chain(v.FIPV_NOPV2))
 
     def test_scope_vaccines_for_individual_vaccine(self):
-        for stock_vaccine in with_own_stock():
+        for stock_vaccine in all_stock_vaccines():
             with self.subTest(vaccine=stock_vaccine.value):
-                expected = [vaccine.value for vaccine in using_stock_of(stock_vaccine)]
+                expected = [vaccine.value for vaccine in scope_vaccines_for(stock_vaccine)]
                 self.assertEqual(expected, scope_vaccines_for_individual_vaccine(stock_vaccine.value))
                 self.assertEqual(expected, scope_vaccines_for_individual_vaccine(stock_vaccine))
 
@@ -181,9 +181,9 @@ class LenientStoredValueHelpersTestCase(SimpleTestCase):
                 self.assertEqual([], scope_vaccines_for_individual_vaccine(value))
 
     def test_supply_chain_vaccines_for_scope_vaccine(self):
-        for vaccine, expected_supplied_by in EXPECTED_SUPPLIED_BY.items():
+        for vaccine, expected_stock_vaccines in EXPECTED_STOCK_VACCINES.items():
             with self.subTest(vaccine=vaccine.value):
-                expected = sorted(stock_vaccine.value for stock_vaccine in expected_supplied_by)
+                expected = sorted(stock_vaccine.value for stock_vaccine in expected_stock_vaccines)
                 self.assertEqual(expected, supply_chain_vaccines_for_scope_vaccine(vaccine.value))
 
     def test_supply_chain_vaccines_for_unknown_values(self):

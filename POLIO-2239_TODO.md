@@ -270,7 +270,7 @@ callers are exactly the model properties, the stock code and `filter_by_vaccine_
   `Campaign.virus` is nullable. Helpers that take raw values skip blanks explicitly; callers never call `get_vaccine`
   / `get_virus` on a blank value.
 - **ORM filters take strings**: convert with `.value` right at the filter, e.g.
-  `scopes__vaccine__in=[v.value for v in using_stock_of(stock)]`. A `Vaccine` object passed to a filter fails or
+  `scopes__vaccine__in=[v.value for v in scope_vaccines_for(stock)]`. A `Vaccine` object passed to a filter fails or
   matches nothing.
 - **Model properties keep returning strings**, sorted as today (`sorted(v.value for v in ...)`): they feed
   serializers, exports and `", ".join(...)`. Don't add new parallel properties (`supply_chain_*`, `stock_*`, …).
@@ -297,13 +297,19 @@ callers are exactly the model properties, the stock code and `filter_by_vaccine_
 >
 > - `find_vaccine` / `find_virus` return `None` for an unknown value, for inputs that may legitimately be unknown (API
 >   parameters), without a `try`/`except` in every caller.
-> - `individual_vaccines(values)` and `stocks_used_by(values)` turn stored values into what the model properties and
+> - `individual_vaccines(values)` and `stock_vaccines_of(values)` turn stored values into what the model properties and
 >   the stock code need. They skip blanks, raise on unknown values and remove duplicates.
-> - `using_all_stocks_of(stocks)` finds the values that draw on several stocks at once, for filtering by a
->   combination.
+> - `scope_vaccines_for_all(stock_vaccines)` finds the scope vaccines administered from several stock vaccines at
+>   once, for filtering by a combination.
 > - `Vaccine` has no ordering, so the helpers return objects in declaration order; callers that return strings sort
 >   them.
 > - Tests were written first.
+> - Naming: a *scope vaccine* is any stored value (what scopes and country plans hold), a *stock vaccine* is a single
+>   vaccine with its own stock (what stocks and VRFs hold). The helpers are named after these two terms
+>   (`Vaccine.stock_vaccines`, `all_stock_vaccines`, `scope_vaccines_for`, `scope_vaccines_for_all`,
+>   `stock_vaccines_of`) rather than after a verb such as "uses", "supplied by" or "draws on", so each name says which
+>   model field its values belong to. `Vaccine.uses_stock_of` was dropped: `stock in vaccine.stock_vaccines` says the
+>   same.
 
 ##### Part B — place by place
 
@@ -311,22 +317,22 @@ Do them in this order: B4 introduces the shared round filter that B5, B7 and B8 
 
 | # | Place | Endpoint / entry point | Existing tests | Tests to add first | Change |
 |---|---|---|---|---|---|
-| B1 | `single_*` properties of `Campaign`, `Round`, `SubActivity` (`models/base.py`), through `split_combined_vaccines` | `GET/POST/PUT /api/polio/campaigns/` (`single_vaccines` field); campaign create/update, where the nOPV2 rounds check feeds the vaccine authorization email (`api/campaigns/vaccine_authorizations/utils.py` ~L60, `api/campaigns/serializers/campaigns.py` ~L247, ~L406) | `test_campaign_models` (4 legacy values only), `test_campaign_calendar` (1 legacy value). Nothing covered the nOPV2 check | ✅ Added: `SingleVaccinePropertiesTestCase` and `test_level_single_vaccines_lists` (`test_campaign_models.py`, also fixed a test asserting on the wrong campaign); `tests/api/campaigns/test_campaign_single_vaccines.py` (`single_vaccines` field, and the nOPV2 rounds check on create, update and across the country's campaigns, which had no test). Checked they fail when the splitting breaks | ✅ **Done.** The properties go through `single_vaccine_values` (`models/base.py`): `individual_vaccines`, values sorted as strings. `split_combined_vaccines` is gone; its other caller, the dropdown, uses `stocks_used_by` (the B3 change). Its tests: the legacy case moved to `IndividualVaccinesTestCase`, the others were already covered there. An unknown stored value raises (BL-23, tested) |
-| B2 | `Campaign.supply_chain_vaccines_list`, read by `api/dashboards/supply_chain.py` ~L111 | `GET /api/polio/dashboards/vaccine_request_forms/` (destruction report window) | fIPV campaign (`test_vrf_destruction_report_window_is_closed_by_an_fipv_campaign`) | ✅ Added (`test_supply_chain_dashboards.py`, with shared helpers; the fIPV test now uses them and no longer asserts on the property): a legacy `nOPV2 & bOPV` campaign closes both the nOPV2 and the bOPV windows; a round scope (`IPV & nOPV2`) closes the IPV window; an `IPV & bOPV` campaign leaves the nOPV2 window open; an unknown stored value raises. Checked they fail when combinations aren't split and when every stock matches | ✅ **Done.** The dashboard checks the stock's vaccine against `stocks_used_by(campaign.vaccines_extended_list)`; `supply_chain_vaccines_list` is deleted. An unknown stored value raises (BL-23, tested) |
-| B3 | Round dropdown, `single_vaccines_of` (`api/campaigns/serializers/dropdown.py`) | `GET /api/polio/campaigns/dropdown/` | 8 tests (combinations, fIPV, IPV + fIPV) | ✅ The oracle test, which compared the payload with `supply_chain_vaccines_list` and `normalize_vaccine_for_supply_chain`, is now `test_vaccines_of_a_mix_of_scopes` with literal values for both scope modes, so B2 can delete the property. Added `test_an_unknown_stored_value_raises`. Checked they fail when fIPV is no longer read as IPV | ✅ **Done.** The code changed in B1: the values of `stocks_used_by(...)`, sorted. An unknown stored value raises (BL-23, tested) |
-| B4 | `RoundQuerySet.filter_by_vaccine_name` (`models/base.py` ~L291), and the shared round filter | None (no production caller) | IPV, mOPV2, duplicates, query count (`RoundQuerySetVaccineFilterTestCase`) | fIPV, a combination parameter (only scopes using all of its stocks), unknown and blank parameters | New queryset method `with_scope_vaccines(vaccines)`: the `(separate_scopes_per_round=False & campaign__scopes__vaccine__in) \| (True & scopes__vaccine__in)` filter, from the values, always `.distinct()`. `filter_by_vaccine_name` = `find_vaccine` + `using_all_stocks_of(vaccine.supplied_by)` + that method |
-| B5 | `VaccineStockCalculator`, rounds eligible as of `end_date` (`models/base.py` ~L2354) | `GET /api/polio/vaccine/vaccine_stock/{id}/get_unusable_vials/?end_date=`, and the archive task (B7) | IPV, fIPV, IPV combination, bOPV ignored (`test_vaccine_stock_models`) | Legacy `nOPV2 & bOPV` round counted for the nOPV2 and bOPV stocks | `with_scope_vaccines(using_stock_of(get_vaccine(stock.vaccine)))`. The query is a subquery inside `Exists`: check the `OuterRef` filters still compose |
+| B1 | `single_*` properties of `Campaign`, `Round`, `SubActivity` (`models/base.py`), through `split_combined_vaccines` | `GET/POST/PUT /api/polio/campaigns/` (`single_vaccines` field); campaign create/update, where the nOPV2 rounds check feeds the vaccine authorization email (`api/campaigns/vaccine_authorizations/utils.py` ~L60, `api/campaigns/serializers/campaigns.py` ~L247, ~L406) | `test_campaign_models` (4 legacy values only), `test_campaign_calendar` (1 legacy value). Nothing covered the nOPV2 check | ✅ Added: `SingleVaccinePropertiesTestCase` and `test_level_single_vaccines_lists` (`test_campaign_models.py`, also fixed a test asserting on the wrong campaign); `tests/api/campaigns/test_campaign_single_vaccines.py` (`single_vaccines` field, and the nOPV2 rounds check on create, update and across the country's campaigns, which had no test). Checked they fail when the splitting breaks | ✅ **Done.** The properties go through `single_vaccine_values` (`models/base.py`): `individual_vaccines`, values sorted as strings. `split_combined_vaccines` is gone; its other caller, the dropdown, uses `stock_vaccines_of` (the B3 change). Its tests: the legacy case moved to `IndividualVaccinesTestCase`, the others were already covered there. An unknown stored value raises (BL-23, tested) |
+| B2 | `Campaign.supply_chain_vaccines_list`, read by `api/dashboards/supply_chain.py` ~L111 | `GET /api/polio/dashboards/vaccine_request_forms/` (destruction report window) | fIPV campaign (`test_vrf_destruction_report_window_is_closed_by_an_fipv_campaign`) | ✅ Added (`test_supply_chain_dashboards.py`, with shared helpers; the fIPV test now uses them and no longer asserts on the property): a legacy `nOPV2 & bOPV` campaign closes both the nOPV2 and the bOPV windows; a round scope (`IPV & nOPV2`) closes the IPV window; an `IPV & bOPV` campaign leaves the nOPV2 window open; an unknown stored value raises. Checked they fail when combinations aren't split and when every stock matches | ✅ **Done.** The dashboard checks the stock's vaccine against `stock_vaccines_of(campaign.vaccines_extended_list)`; `supply_chain_vaccines_list` is deleted. An unknown stored value raises (BL-23, tested) |
+| B3 | Round dropdown, `single_vaccines_of` (`api/campaigns/serializers/dropdown.py`) | `GET /api/polio/campaigns/dropdown/` | 8 tests (combinations, fIPV, IPV + fIPV) | ✅ The oracle test, which compared the payload with `supply_chain_vaccines_list` and `normalize_vaccine_for_supply_chain`, is now `test_vaccines_of_a_mix_of_scopes` with literal values for both scope modes, so B2 can delete the property. Added `test_an_unknown_stored_value_raises`. Checked they fail when fIPV is no longer read as IPV | ✅ **Done.** The code changed in B1: the values of `stock_vaccines_of(...)`, sorted. An unknown stored value raises (BL-23, tested) |
+| B4 | `RoundQuerySet.filter_by_vaccine_name` (`models/base.py` ~L291), and the shared round filter | None (no production caller) | IPV, mOPV2, duplicates, query count (`RoundQuerySetVaccineFilterTestCase`) | fIPV, a combination parameter (only scopes using all of its stocks), unknown and blank parameters | New queryset method `with_scope_vaccines(vaccines)`: the `(separate_scopes_per_round=False & campaign__scopes__vaccine__in) \| (True & scopes__vaccine__in)` filter, from the values, always `.distinct()`. `filter_by_vaccine_name` = `find_vaccine` + `scope_vaccines_for_all(vaccine.stock_vaccines)` + that method |
+| B5 | `VaccineStockCalculator`, rounds eligible as of `end_date` (`models/base.py` ~L2354) | `GET /api/polio/vaccine/vaccine_stock/{id}/get_unusable_vials/?end_date=`, and the archive task (B7) | IPV, fIPV, IPV combination, bOPV ignored (`test_vaccine_stock_models`) | Legacy `nOPV2 & bOPV` round counted for the nOPV2 and bOPV stocks | `with_scope_vaccines(scope_vaccines_for(get_vaccine(stock.vaccine)))`. The query is a subquery inside `Exists`: check the `OuterRef` filters still compose |
 | B6 | `_get_config_and_compute_stock_for_presentation` (`models/base.py` ~L2775) | `GET /api/polio/vaccine/vaccine_stock/doses_options/` | IPV key, missing key, no Config | None | Drop the fIPV normalisation and its comment (a stock is never fIPV); keep `.get()` |
-| B7 | Archive task (`tasks/archive_vaccine_stock_for_rounds.py`), and the endpoint launching it (`tasks/api/launch_vaccine_stock_archive.py`) | `POST /api/tasks/create/archivevaccinestock/` | IPV/fIPV combinations, duplicate rounds, launch through the API | Legacy `nOPV2 & bOPV`; the `vaccine` parameter (IPV, fIPV, unknown) | Loop over `with_own_stock()`, use `with_scope_vaccines`, `.value` for the `VaccineStock` lookups. `vaccine` parameter validated in the serializer (D3, BL-25) |
+| B7 | Archive task (`tasks/archive_vaccine_stock_for_rounds.py`), and the endpoint launching it (`tasks/api/launch_vaccine_stock_archive.py`) | `POST /api/tasks/create/archivevaccinestock/` | IPV/fIPV combinations, duplicate rounds, launch through the API | Legacy `nOPV2 & bOPV`; the `vaccine` parameter (IPV, fIPV, unknown) | Loop over `all_stock_vaccines()`, use `with_scope_vaccines`, `.value` for the `VaccineStock` lookups. `vaccine` parameter validated in the serializer (D3, BL-25) |
 | B8 | `add_stock_history` command | `manage.py add_stock_history` | Includes legacy `nOPV2 & bOPV` | None | Same as B7 |
-| B9 | Repository forms (`api/vaccines/repository_forms.py`): filter backend, `get_vrf_data` / `get_pre_alert_data` / `get_form_a_data`, `has_vaccine_module_input` | `GET /api/polio/vaccine/repository/` | IPV, fIPV, IPV combinations | Unknown `vaccine_name`; filtering by nOPV2 returns legacy `nOPV2 & bOPV` rows; a legacy row shows its nOPV2 and bOPV documents | Filter: single vaccine → values of `using_stock_of(vaccine.supplied_by[0])`, combination → exact match, unknown → no result (D2, BL-24). Documents: `get_vaccine(obj["vaccine_name"]).supplied_by`. Listing: `with_own_stock()` + `using_stock_of`. Shorten the comment block (~L341-345). Product to confirm: an `IPV` row and an `IPV & bOPV` row of the same round show the same IPV documents; pin it with a test |
-| B10 | Repository reports filter (`api/vaccines/repository_reports.py`) | `GET /api/polio/vaccine/repository_reports/` | fIPV, combination, IPV | Unknown `vaccine_name` returns nothing | `vaccine__in=[v.value for v in vaccine.supplied_by]` with `find_vaccine`; unknown → no result |
-| B11 | `api/vaccines/supply_chain.py` ~L891 | Docstring only | — | — | Refer to `with_own_stock()` |
+| B9 | Repository forms (`api/vaccines/repository_forms.py`): filter backend, `get_vrf_data` / `get_pre_alert_data` / `get_form_a_data`, `has_vaccine_module_input` | `GET /api/polio/vaccine/repository/` | IPV, fIPV, IPV combinations | Unknown `vaccine_name`; filtering by nOPV2 returns legacy `nOPV2 & bOPV` rows; a legacy row shows its nOPV2 and bOPV documents | Filter: single vaccine → values of `scope_vaccines_for(vaccine.stock_vaccines[0])`, combination → exact match, unknown → no result (D2, BL-24). Documents: `get_vaccine(obj["vaccine_name"]).stock_vaccines`. Listing: `all_stock_vaccines()` + `scope_vaccines_for`. Shorten the comment block (~L341-345). Product to confirm: an `IPV` row and an `IPV & bOPV` row of the same round show the same IPV documents; pin it with a test |
+| B10 | Repository reports filter (`api/vaccines/repository_reports.py`) | `GET /api/polio/vaccine/repository_reports/` | fIPV, combination, IPV | Unknown `vaccine_name` returns nothing | `vaccine__in=[v.value for v in vaccine.stock_vaccines]` with `find_vaccine`; unknown → no result |
+| B11 | `api/vaccines/supply_chain.py` ~L891 | Docstring only | — | — | Refer to `all_stock_vaccines()` |
 
 ##### Part C — cleanup
 
 - **C1.** Remove the lenient layer from `vaccines/utils.py` once `grep` shows no caller outside the package: `as_vaccine`,
-  `_singles_of`, `_supplied_by`, `_value_of`, the `Vaccine | str` types, `component_values`,
+  `_singles_of`, `_stock_vaccines`, `_value_of`, the `Vaccine | str` types, `component_values`,
   `normalize_vaccine_for_supply_chain`, `scope_vaccines_for_individual_vaccine`,
   `supply_chain_vaccines_for_scope_vaccine`. Also `SUPPLY_CHAIN_VACCINE_ALIASES` (`vaccines/vaccines.py`, only its
   own test uses it), and the re-imports in `models/base.py` (`pm.normalize_vaccine_for_supply_chain` etc.). Delete
@@ -382,7 +388,7 @@ Rename the choice lists so the name says where they're used:
 
 ```python
 SCOPE_VACCINE_CHOICES = [(v.value, v.label) for v in ALL_VACCINES]       # today's VACCINES
-STOCK_VACCINE_CHOICES = [(v.value, v.label) for v in with_own_stock()]   # today's INDIVIDUAL_VACCINES
+STOCK_VACCINE_CHOICES = [(v.value, v.label) for v in all_stock_vaccines()]   # today's INDIVIDUAL_VACCINES
 VIRUS_CHOICES = [(v.value, v.label) for v in ALL_VIRUSES]                # today's VIRUSES
 ```
 
@@ -442,10 +448,10 @@ all `SimpleTestCase`, no database. New tests go in the file matching the module 
 - the string boundary (`IPV != "IPV"`), `get_vaccine` round trip and strictness, equality by value, immutability
 - every `__post_init__` rule (combination value, components, no stock for a combination, `stocked_as` target)
 - singles (each value equals `" & ".join(singles)`)
-- `stocked_as`, `supplied_by`, `has_own_stock`, `using_stock_of`, with a parity check against the old string matching
+- `stocked_as`, `stock_vaccines`, `has_own_stock`, `scope_vaccines_for`, with a parity check against the old string matching
 - scope and stock choices
 - the lenient helpers (removed in 3e, C1)
-- `find_vaccine`, `find_virus`, `using_all_stocks_of`, `individual_vaccines`, `stocks_used_by` (3e, Part A)
+- `find_vaccine`, `find_virus`, `scope_vaccines_for_all`, `individual_vaccines`, `stock_vaccines_of` (3e, Part A)
 - `Virus` (3c): stored values and choices, parsing, the spec matrix, legacy `PV2` without restriction,
   `invalid_vaccines`, `validate_scope_vaccines`
 

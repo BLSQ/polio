@@ -20,7 +20,7 @@ from plugins.polio.permissions import (
     POLIO_VACCINE_SUPPLY_CHAIN_READ_PERMISSION,
     POLIO_VACCINE_SUPPLY_CHAIN_WRITE_PERMISSION,
 )
-from plugins.polio.vaccines.utils import stocks_used_by
+from plugins.polio.vaccines.utils import stock_vaccines_of
 from plugins.polio.vaccines.vaccines import get_vaccine
 
 
@@ -111,7 +111,7 @@ class VaccineRequestFormDashboardSerializer(serializers.ModelSerializer):
         stock_vaccine = get_vaccine(vaccine_stock.vaccine)
 
         for campaign in campaigns_after_last_round:
-            if stock_vaccine in stocks_used_by(campaign.vaccines_extended_list):
+            if stock_vaccine in stock_vaccines_of(campaign.vaccines_extended_list):
                 # Do something if the vaccine matches
                 next_campaign_start_date = (
                     Round.objects.filter(campaign=campaign)

@@ -4,7 +4,7 @@ from collections.abc import Iterable
 
 from django.core.exceptions import ValidationError
 
-from plugins.polio.vaccines.vaccines import ALL_VACCINES, Vaccine, find_vaccine, get_vaccine, using_stock_of
+from plugins.polio.vaccines.vaccines import ALL_VACCINES, Vaccine, find_vaccine, get_vaccine, scope_vaccines_for
 from plugins.polio.vaccines.viruses import VACCINES_BY_VIRUS, Virus, find_virus
 
 
@@ -18,11 +18,11 @@ def individual_vaccines(values: Iterable[str | None]) -> list[Vaccine]:
     return _in_all_vaccines_order(single for vaccine in _parse(values) for single in vaccine.singles)
 
 
-def stocks_used_by(values: Iterable[str | None]) -> list[Vaccine]:
-    """The stocks stored scope values draw on, fIPV counted as IPV: ["fIPV & nOPV2"] -> [nOPV2, IPV].
+def stock_vaccines_of(values: Iterable[str | None]) -> list[Vaccine]:
+    """The stock vaccines of stored scope values, fIPV counted as IPV: ["fIPV & nOPV2"] -> [nOPV2, IPV].
     Never a combination or fIPV. No duplicates, in ALL_VACCINES order.
     Blank values are skipped; an unknown value raises ValueError."""
-    return _in_all_vaccines_order(stock for vaccine in _parse(values) for stock in vaccine.supplied_by)
+    return _in_all_vaccines_order(stock for vaccine in _parse(values) for stock in vaccine.stock_vaccines)
 
 
 def _parse(values: Iterable[str | None]) -> list[Vaccine]:
@@ -86,8 +86,8 @@ def _singles_of(value: str | None) -> tuple[Vaccine | str, ...]:
     return tuple(as_vaccine(token) for token in tokens if token)
 
 
-def _supplied_by(single: Vaccine | str) -> tuple[Vaccine | str, ...]:
-    return single.supplied_by if isinstance(single, Vaccine) else (single,)
+def _stock_vaccines(single: Vaccine | str) -> tuple[Vaccine | str, ...]:
+    return single.stock_vaccines if isinstance(single, Vaccine) else (single,)
 
 
 def _value_of(vaccine: Vaccine | str) -> str:
@@ -104,7 +104,7 @@ def normalize_vaccine_for_supply_chain(vaccine: Vaccine | str) -> str:
     returned unchanged."""
     known = as_vaccine(vaccine)
     if isinstance(known, Vaccine) and not known.is_combination:
-        return known.supplied_by[0].value
+        return known.stock_vaccines[0].value
     return _value_of(vaccine)
 
 
@@ -114,12 +114,12 @@ def scope_vaccines_for_individual_vaccine(vaccine: Vaccine | str) -> list[str]:
     known = as_vaccine(vaccine)
     if not isinstance(known, Vaccine):
         return []
-    return [value.value for value in using_stock_of(known)]
+    return [value.value for value in scope_vaccines_for(known)]
 
 
 def supply_chain_vaccines_for_scope_vaccine(scope_vaccine: str | None) -> list[str]:
     """The stocks a stored value draws on, sorted: "fIPV & nOPV2" -> ["IPV", "nOPV2"]."""
     stock_vaccines = {
-        _value_of(stock_vaccine) for single in _singles_of(scope_vaccine) for stock_vaccine in _supplied_by(single)
+        _value_of(stock_vaccine) for single in _singles_of(scope_vaccine) for stock_vaccine in _stock_vaccines(single)
     }
     return sorted(stock_vaccines)

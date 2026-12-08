@@ -9,12 +9,12 @@ from plugins.polio.vaccines.vaccines import (
     SUPPLY_CHAIN_VACCINE_ALIASES,
     VACCINES,
     Vaccine,
+    all_stock_vaccines,
     find_vaccine,
     get_vaccine,
+    scope_vaccines_for,
+    scope_vaccines_for_all,
     single_vaccines,
-    using_all_stocks_of,
-    using_stock_of,
-    with_own_stock,
 )
 
 
@@ -33,7 +33,7 @@ EXPECTED_SINGLES = {
     v.FIPV_NOPV2_BOPV: (v.FIPV, v.NOPV2, v.BOPV),
 }
 
-EXPECTED_SUPPLIED_BY = {
+EXPECTED_STOCK_VACCINES = {
     v.MOPV2: (v.MOPV2,),
     v.NOPV2: (v.NOPV2,),
     v.BOPV: (v.BOPV,),
@@ -157,7 +157,7 @@ class VaccineComponentsTestCase(SimpleTestCase):
 
 
 class VaccineStockTestCase(SimpleTestCase):
-    """Which stocks a value draws on. Only single vaccines are stocked, and fIPV is administered
+    """The stock vaccines of each value. Only single vaccines are stocked, and fIPV is administered
     from IPV vials."""
 
     def test_stocked_as(self):
@@ -166,28 +166,28 @@ class VaccineStockTestCase(SimpleTestCase):
             with self.subTest(vaccine=vaccine.value):
                 self.assertEqual(expected_stocked_as.get(vaccine), vaccine.stocked_as)
 
-    def test_supplied_by(self):
-        for vaccine, expected_supplied_by in EXPECTED_SUPPLIED_BY.items():
+    def test_stock_vaccines(self):
+        for vaccine, expected_stock_vaccines in EXPECTED_STOCK_VACCINES.items():
             with self.subTest(vaccine=vaccine.value):
-                self.assertEqual(expected_supplied_by, vaccine.supplied_by)
+                self.assertEqual(expected_stock_vaccines, vaccine.stock_vaccines)
 
-    def test_supplied_by_is_only_vaccines_with_their_own_stock(self):
+    def test_stock_vaccines_have_their_own_stock(self):
         """No combination and no fIPV in stocks or the supply chain."""
         for vaccine in ALL_VACCINES:
-            for stock_vaccine in vaccine.supplied_by:
+            for stock_vaccine in vaccine.stock_vaccines:
                 with self.subTest(vaccine=vaccine.value, stock_vaccine=stock_vaccine.value):
                     self.assertFalse(stock_vaccine.is_combination)
                     self.assertNotEqual(v.FIPV, stock_vaccine)
                     self.assertTrue(stock_vaccine.has_own_stock)
 
     def test_has_own_stock(self):
-        expected_with_own_stock = [v.MOPV2, v.NOPV2, v.BOPV, v.IPV]
+        expected_all_stock_vaccines = [v.MOPV2, v.NOPV2, v.BOPV, v.IPV]
         for vaccine in ALL_VACCINES:
             with self.subTest(vaccine=vaccine.value):
-                self.assertEqual(vaccine in expected_with_own_stock, vaccine.has_own_stock)
-        self.assertEqual(expected_with_own_stock, with_own_stock())
+                self.assertEqual(vaccine in expected_all_stock_vaccines, vaccine.has_own_stock)
+        self.assertEqual(expected_all_stock_vaccines, all_stock_vaccines())
 
-    def test_using_stock_of(self):
+    def test_scope_vaccines_for(self):
         expected_values = {
             v.MOPV2: [v.MOPV2],
             v.NOPV2: [v.NOPV2, v.NOPV2_BOPV, v.IPV_NOPV2, v.FIPV_NOPV2, v.IPV_NOPV2_BOPV, v.FIPV_NOPV2_BOPV],
@@ -206,19 +206,19 @@ class VaccineStockTestCase(SimpleTestCase):
         }
         for vaccine, expected in expected_values.items():
             with self.subTest(vaccine=vaccine.value):
-                self.assertEqual(expected, using_stock_of(vaccine))
+                self.assertEqual(expected, scope_vaccines_for(vaccine))
 
-    def test_using_stock_of_a_combination_is_empty(self):
-        """Only single vaccines have stocks: a combination is never one of the stocks a value draws on."""
+    def test_scope_vaccines_for_a_combination_is_empty(self):
+        """Only single vaccines have stocks: a combination is never a stock vaccine."""
         for vaccine in ALL_VACCINES:
             if vaccine.is_combination:
                 with self.subTest(vaccine=vaccine.value):
-                    self.assertEqual([], using_stock_of(vaccine))
+                    self.assertEqual([], scope_vaccines_for(vaccine))
 
-    def test_an_ipv_value_never_draws_on_an_fipv_stock(self):
+    def test_fipv_is_never_a_stock_vaccine_of_ipv(self):
         """IPV is a substring of fIPV: matching must be token based, and only fIPV maps to IPV."""
-        self.assertTrue(v.FIPV.uses_stock_of(v.IPV))
-        self.assertFalse(v.IPV.uses_stock_of(v.FIPV))
+        self.assertIn(v.IPV, v.FIPV.stock_vaccines)
+        self.assertNotIn(v.FIPV, v.IPV.stock_vaccines)
 
 
 class VaccineChoicesTestCase(SimpleTestCase):
@@ -243,13 +243,14 @@ class VaccineChoicesTestCase(SimpleTestCase):
         self.assertEqual({"fIPV": "IPV"}, SUPPLY_CHAIN_VACCINE_ALIASES)
 
 
-class UsingAllStocksOfTestCase(SimpleTestCase):
-    """The values that draw on every one of the given stocks: what a combination filter matches."""
+class ScopeVaccinesForAllTestCase(SimpleTestCase):
+    """The scope vaccines administered from every one of the given stock vaccines: what a
+    combination filter matches."""
 
-    def test_one_stock_is_using_stock_of(self):
-        for stock in with_own_stock():
+    def test_one_stock_matches_scope_vaccines_for(self):
+        for stock in all_stock_vaccines():
             with self.subTest(stock=stock.value):
-                self.assertEqual(using_stock_of(stock), using_all_stocks_of([stock]))
+                self.assertEqual(scope_vaccines_for(stock), scope_vaccines_for_all([stock]))
 
     def test_several_stocks(self):
         expected_values = {
@@ -260,22 +261,22 @@ class UsingAllStocksOfTestCase(SimpleTestCase):
         }
         for stocks, expected in expected_values.items():
             with self.subTest(stocks=[stock.value for stock in stocks]):
-                self.assertEqual(expected, using_all_stocks_of(stocks))
+                self.assertEqual(expected, scope_vaccines_for_all(stocks))
 
     def test_the_stocks_of_a_value_match_that_value(self):
-        """A filter on a value's own stocks always finds that value."""
+        """A filter on a value's own stock vaccines always finds that value."""
         for vaccine in ALL_VACCINES:
             with self.subTest(vaccine=vaccine.value):
-                self.assertIn(vaccine, using_all_stocks_of(vaccine.supplied_by))
+                self.assertIn(vaccine, scope_vaccines_for_all(vaccine.stock_vaccines))
 
     def test_order_and_duplicates_of_the_stocks_dont_matter(self):
-        self.assertEqual(using_all_stocks_of([v.IPV, v.NOPV2]), using_all_stocks_of([v.NOPV2, v.IPV, v.NOPV2]))
+        self.assertEqual(scope_vaccines_for_all([v.IPV, v.NOPV2]), scope_vaccines_for_all([v.NOPV2, v.IPV, v.NOPV2]))
 
     def test_no_stock_matches_nothing(self):
-        self.assertEqual([], using_all_stocks_of([]))
+        self.assertEqual([], scope_vaccines_for_all([]))
 
     def test_a_vaccine_without_own_stock_matches_nothing(self):
-        """fIPV and combinations are not stocks."""
+        """fIPV and combinations are not stock vaccines."""
         for stocks in [[v.FIPV], [v.IPV, v.FIPV], [v.NOPV2_BOPV]]:
             with self.subTest(stocks=[stock.value for stock in stocks]):
-                self.assertEqual([], using_all_stocks_of(stocks))
+                self.assertEqual([], scope_vaccines_for_all(stocks))

@@ -14,10 +14,10 @@ class Vaccine:
     `get_vaccine()` turns a stored string back into its Vaccine: convert at those boundaries.
     Two Vaccines are equal when their values are equal.
 
-    Where a value can be used:
-    - scopes and country plans: every value (`VACCINES`);
-    - stocks and VRFs: only the single vaccines with their own stock (`INDIVIDUAL_VACCINES`).
-      Combinations are never stocked.
+    Two kinds of values:
+    - scope vaccines: every value, what scopes and country plans hold (`VACCINES`);
+    - stock vaccines: the single vaccines with their own stock, what stocks and VRFs hold
+      (`INDIVIDUAL_VACCINES`). Combinations and fIPV are never stocked.
     """
 
     value: str
@@ -52,8 +52,8 @@ class Vaccine:
         return self.components or (self,)
 
     @property
-    def supplied_by(self) -> tuple[Vaccine, ...]:
-        """The single vaccines whose stocks this value draws on, without duplicates:
+    def stock_vaccines(self) -> tuple[Vaccine, ...]:
+        """The stock vaccines this value is administered from, without duplicates:
         fIPV -> (IPV,), fIPV & nOPV2 -> (IPV, nOPV2). Never a combination, never fIPV."""
         return tuple(dict.fromkeys(single.stocked_as or single for single in self.singles))
 
@@ -61,10 +61,6 @@ class Vaccine:
     def has_own_stock(self) -> bool:
         """Whether stocks and VRFs can hold this value."""
         return not self.is_combination and self.stocked_as is None
-
-    def uses_stock_of(self, vaccine: Vaccine) -> bool:
-        """Whether this value draws on `vaccine`'s stock."""
-        return vaccine in self.supplied_by
 
 
 # Single vaccines
@@ -121,31 +117,32 @@ def single_vaccines() -> list[Vaccine]:
     return [vaccine for vaccine in ALL_VACCINES if not vaccine.is_combination]
 
 
-def with_own_stock() -> list[Vaccine]:
+def all_stock_vaccines() -> list[Vaccine]:
     """The values a stock or a VRF can hold: every single vaccine except fIPV."""
     return [vaccine for vaccine in ALL_VACCINES if vaccine.has_own_stock]
 
 
-def using_stock_of(vaccine: Vaccine) -> list[Vaccine]:
-    """Every value that draws on `vaccine`'s stock. Empty for fIPV and for a combination,
-    which have no stock."""
-    return [value for value in ALL_VACCINES if value.uses_stock_of(vaccine)]
+def scope_vaccines_for(stock_vaccine: Vaccine) -> list[Vaccine]:
+    """Every scope vaccine administered from `stock_vaccine`: IPV -> IPV, fIPV, IPV & bOPV, …
+    Empty for fIPV and for a combination, which aren't stock vaccines."""
+    return [value for value in ALL_VACCINES if stock_vaccine in value.stock_vaccines]
 
 
-def using_all_stocks_of(stocks: Iterable[Vaccine]) -> list[Vaccine]:
-    """Every value that draws on each of `stocks`: (IPV, nOPV2) -> IPV & nOPV2, fIPV & nOPV2, …
-    Empty when no stock is given, or when one of them has no stock (fIPV, a combination)."""
-    stocks = set(stocks)
-    if not stocks:
+def scope_vaccines_for_all(stock_vaccines: Iterable[Vaccine]) -> list[Vaccine]:
+    """Every scope vaccine administered from each of `stock_vaccines`:
+    (IPV, nOPV2) -> IPV & nOPV2, fIPV & nOPV2, … Empty when none is given, or when one of them
+    isn't a stock vaccine (fIPV, a combination)."""
+    stock_vaccines = set(stock_vaccines)
+    if not stock_vaccines:
         return []
-    return [value for value in ALL_VACCINES if stocks <= set(value.supplied_by)]
+    return [value for value in ALL_VACCINES if stock_vaccines <= set(value.stock_vaccines)]
 
 
 # Field choices: scopes and country plans
 VACCINES = [(vaccine.value, vaccine.label) for vaccine in ALL_VACCINES]
 
 # Field choices: stocks and VRFs
-INDIVIDUAL_VACCINES = [(vaccine.value, vaccine.label) for vaccine in with_own_stock()]
+INDIVIDUAL_VACCINES = [(vaccine.value, vaccine.label) for vaccine in all_stock_vaccines()]
 
 SUPPLY_CHAIN_VACCINE_ALIASES = {
     vaccine.value: vaccine.stocked_as.value for vaccine in ALL_VACCINES if vaccine.stocked_as is not None
