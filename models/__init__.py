@@ -32,6 +32,7 @@ from .base import (
     create_polio_notifications_async,
 )
 from .chronogram import Chronogram, ChronogramTask, ChronogramTemplateTask
+from .lqas_im import LqasDistrictData, LqasRoundData
 
 
 __all__ = [
@@ -54,6 +55,8 @@ __all__ = [
     "EarmarkedStock",
     "IncidentReport",
     "IncidentReport",
+    "LqasDistrictData",
+    "LqasRoundData",
     "Notification",
     "NotificationImport",
     "NotificationImport",
