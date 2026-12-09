@@ -56,9 +56,14 @@ from plugins.polio.vaccines.utils import (
     individual_vaccines,
     normalize_vaccine_for_supply_chain,
     scope_vaccines_for_individual_vaccine,
-    supply_chain_vaccines_for_scope_vaccine,
 )
-from plugins.polio.vaccines.vaccines import INDIVIDUAL_VACCINES, VACCINES
+from plugins.polio.vaccines.vaccines import (
+    INDIVIDUAL_VACCINES,
+    VACCINES,
+    Vaccine,
+    find_vaccine,
+    scope_vaccines_for_all,
+)
 from plugins.polio.vaccines.viruses import VIRUSES
 
 
@@ -296,21 +301,27 @@ class RoundQuerySet(models.QuerySet):
         data["campaigns"] = data["campaigns"].values()
         return data
 
-    def filter_by_vaccine_name(self, vaccine_name):
-        requested_vaccines = supply_chain_vaccines_for_scope_vaccine(vaccine_name)
-        if not requested_vaccines:
+    def with_scope_vaccines(self, vaccines: Iterable[Vaccine]) -> RoundQuerySet:
+        """The rounds with a scope holding one of `vaccines`, exactly: no expansion of fIPV or of
+        combinations. Campaign scopes count, or the round's own scopes when the campaign uses
+        separate scopes per round. Each round is returned once."""
+        values = [vaccine.value for vaccine in vaccines]
+        return self.filter(
+            (Q(campaign__separate_scopes_per_round=False) & Q(campaign__scopes__vaccine__in=values))
+            | (Q(campaign__separate_scopes_per_round=True) & Q(scopes__vaccine__in=values))
+        ).distinct()
+
+    def filter_by_vaccine_name(self, vaccine_name: str | None) -> RoundQuerySet:
+        """The rounds whose scopes use every stock vaccine of `vaccine_name`: "IPV" and "fIPV" match
+        every value administered from the IPV stock, "IPV & nOPV2" the values using both stocks.
+        A value that isn't exactly a stored one, or a blank one, matches nothing."""
+        vaccine = find_vaccine(vaccine_name)
+        if vaccine is None:
             return self.none()
-        scope_vaccines = set(scope_vaccines_for_individual_vaccine(requested_vaccines[0]))
-        for requested_vaccine in requested_vaccines[1:]:
-            scope_vaccines &= set(scope_vaccines_for_individual_vaccine(requested_vaccine))
         return (
             self.select_related("campaign__country")
             .prefetch_related("scopes", "campaign__scopes")
-            .filter(
-                (Q(campaign__separate_scopes_per_round=False) & Q(campaign__scopes__vaccine__in=scope_vaccines))
-                | (Q(campaign__separate_scopes_per_round=True) & Q(scopes__vaccine__in=scope_vaccines))
-            )
-            .distinct()
+            .with_scope_vaccines(scope_vaccines_for_all(vaccine.stock_vaccines))
         )
 
     def filter_for_user(self: QuerySet, user: User | AnonymousUser):
