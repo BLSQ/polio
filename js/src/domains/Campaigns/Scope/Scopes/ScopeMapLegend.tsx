@@ -41,10 +41,10 @@ export const ScopeMapLegend: FunctionComponent<Props> = ({
     return (
         <MapLegend
             titleMessage={MESSAGES.vaccine}
-            width={190}
+            width={260}
             content={
-                <FormControl id="vaccine">
-                    <List>
+                <FormControl id="vaccine" fullWidth>
+                    <List className={classes.vaccinesLegendList}>
                         {availableVaccines.map(vaccine => (
                             <ListItem
                                 key={vaccine.value}
