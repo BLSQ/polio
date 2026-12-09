@@ -4,9 +4,17 @@ from django.db import IntegrityError
 
 from iaso.models import OrgUnit, OrgUnitType
 from iaso.test import TestCase
-from plugins.polio.models import VACCINES, Campaign, CampaignType
+from plugins.polio.models import Campaign, CampaignScope, CampaignType
 from plugins.polio.permissions import POLIO_BUDGET_PERMISSION
 from plugins.polio.tests.api.test import PolioTestCaseMixin
+from plugins.polio.vaccines.utils import (
+    invalid_vaccines_for_virus,
+    normalize_vaccine_for_supply_chain,
+    scope_vaccines_for_individual_vaccine,
+    supply_chain_vaccines_for_scope_vaccine,
+)
+from plugins.polio.vaccines.vaccines import INDIVIDUAL_VACCINES, VACCINES
+from plugins.polio.vaccines.viruses import VACCINES_BY_VIRUS, VIRUSES
 
 
 class CampaignTestCase(TestCase, PolioTestCaseMixin):
@@ -303,7 +311,8 @@ class CampaignTestCase(TestCase, PolioTestCaseMixin):
         self.assertEqual(self.polio_campaign4.vaccines, f"{self.bopv}, {self.mopv2}")
         self.assertEqual(self.polio_campaign4.vaccines_extended, f"{self.bopv}, {self.mopv2}")
         self.assertEqual(self.polio_campaign4.vaccines_full, f"{self.bopv}, {self.mopv2}, {self.nopv2_bopv}")
-        self.assertEqual(self.polio_campaign2.single_vaccines_extended, f"{self.bopv}, {self.mopv2}, {self.nopv2}")
+        self.assertEqual(self.polio_campaign4.single_vaccines_extended, f"{self.bopv}, {self.mopv2}")
+        self.assertEqual(self.polio_campaign4.single_vaccines_full, f"{self.bopv}, {self.mopv2}, {self.nopv2}")
         # lists
         self.assertEqual(self.polio_campaign4.campaign_level_vaccines_list, [])
         self.assertEqual(self.polio_campaign4.round_level_vaccines_list, [self.bopv, self.mopv2])
@@ -395,6 +404,133 @@ class CampaignTestCase(TestCase, PolioTestCaseMixin):
         self.assertEqual(self.polio4_round_2_sub_activity1.vaccine_list, [self.mopv2])
         self.assertEqual(self.polio4_round_2_sub_activity1.single_vaccine_names, f"{self.mopv2}")
         self.assertEqual(self.polio4_round_2_sub_activity1.single_vaccine_list, [self.mopv2])
+
+    def test_level_single_vaccines_lists(self):
+        """Each level only reads its own scopes, and splits the legacy combination."""
+        expected_lists = {
+            # campaign: (campaign level, round level, sub-activity level)
+            "Polio": ([self.mopv2], [], []),
+            "Polio2": ([], [self.bopv, self.mopv2, self.nopv2], []),
+            "Polio3": ([self.mopv2], [], [self.bopv, self.nopv2]),
+            "Polio4": ([], [self.bopv, self.mopv2], [self.bopv, self.mopv2, self.nopv2]),
+        }
+        for campaign in [self.polio_campaign, self.polio_campaign2, self.polio_campaign3, self.polio_campaign4]:
+            with self.subTest(campaign=campaign.obr_name):
+                received_lists = (
+                    campaign.campaign_level_single_vaccines_list,
+                    campaign.round_level_single_vaccines_list,
+                    campaign.sub_activity_level_single_vaccines_list,
+                )
+                self.assertEqual(expected_lists[campaign.obr_name], received_lists)
+
+
+class SingleVaccinePropertiesTestCase(TestCase, PolioTestCaseMixin):
+    """The `single_*` properties with the IPV/fIPV values and blank scopes.
+
+    fIPV stays fIPV (it's only counted as IPV by the stock code), combinations are split, blank scopes are
+    skipped, and the lists are sorted as strings ("IPV" < "bOPV" < "fIPV" < "mOPV2" < "nOPV2").
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.account, _, cls.source_version, project = cls.create_account_datasource_version_project(
+            source_name="Data Source", account_name="Account", project_name="Project"
+        )
+        country_type = cls.create_org_unit_type(name="COUNTRY", projects=[project])
+        district_type = cls.create_org_unit_type(name="DISTRICT", projects=[project])
+
+        # Campaign scopes, a blank one included, and sub-activities on round 1.
+        cls.campaign, cls.round_1, cls.round_2, _, _, district = cls.create_campaign(
+            obr_name="CAMPAIGN_SCOPES",
+            account=cls.account,
+            source_version=cls.source_version,
+            country_ou_type=country_type,
+            district_ou_type=district_type,
+            vaccine="fIPV & nOPV2",
+        )
+        for vaccine in ["IPV & bOPV", "fIPV", ""]:
+            cls.add_campaign_scope(cls.campaign, [district], vaccine, cls.source_version)
+        cls.sub_activity = cls.create_sub_activity(
+            rnd=cls.round_1, name="sub_activity", start_date=cls.round_1.started_at, end_date=cls.round_1.ended_at
+        )
+        for vaccine in ["IPV & nOPV2 & bOPV", ""]:
+            cls.add_sub_activity_scope(cls.sub_activity, [district], vaccine, cls.source_version)
+
+        # Round scopes, a blank one included.
+        cls.round_campaign, cls.rs_round_1, cls.rs_round_2, cls.rs_round_3, _, rs_district = cls.create_campaign(
+            obr_name="ROUND_SCOPES",
+            account=cls.account,
+            source_version=cls.source_version,
+            country_ou_type=country_type,
+            district_ou_type=district_type,
+            country_name="Other country",
+        )
+        cls.round_campaign.separate_scopes_per_round = True
+        cls.round_campaign.save()
+        cls.add_scope_to_round(cls.rs_round_1, [rs_district], "fIPV & nOPV2 & bOPV", cls.source_version)
+        cls.add_scope_to_round(cls.rs_round_2, [rs_district], "mOPV2", cls.source_version)
+        cls.add_scope_to_round(cls.rs_round_2, [rs_district], "", cls.source_version)
+
+    def test_campaign_with_campaign_scopes(self):
+        self.assertEqual(["IPV", "bOPV", "fIPV", "nOPV2"], self.campaign.campaign_level_single_vaccines_list)
+        self.assertEqual([], self.campaign.round_level_single_vaccines_list)
+        self.assertEqual(["IPV", "bOPV", "nOPV2"], self.campaign.sub_activity_level_single_vaccines_list)
+        self.assertEqual(["IPV", "bOPV", "fIPV", "nOPV2"], self.campaign.single_vaccines_extended_list)
+        self.assertEqual(["IPV", "bOPV", "fIPV", "nOPV2"], self.campaign.single_vaccines_full_list)
+        self.assertEqual("IPV, bOPV, fIPV, nOPV2", self.campaign.single_vaccines_extended)
+        self.assertEqual("IPV, bOPV, fIPV, nOPV2", self.campaign.single_vaccines_full)
+
+    def test_campaign_with_round_scopes(self):
+        self.assertEqual([], self.round_campaign.campaign_level_single_vaccines_list)
+        self.assertEqual(["bOPV", "fIPV", "mOPV2", "nOPV2"], self.round_campaign.round_level_single_vaccines_list)
+        self.assertEqual([], self.round_campaign.sub_activity_level_single_vaccines_list)
+        self.assertEqual(["bOPV", "fIPV", "mOPV2", "nOPV2"], self.round_campaign.single_vaccines_extended_list)
+        self.assertEqual(["bOPV", "fIPV", "mOPV2", "nOPV2"], self.round_campaign.single_vaccines_full_list)
+
+    def test_rounds_of_a_campaign_with_campaign_scopes(self):
+        self.assertEqual(["IPV", "bOPV", "fIPV", "nOPV2"], self.round_1.single_vaccine_list)
+        self.assertEqual(["IPV", "bOPV", "nOPV2"], self.round_1.subactivities_single_vaccine_list)
+        self.assertEqual(["IPV", "bOPV", "fIPV", "nOPV2"], self.round_1.single_vaccine_list_extended)
+        self.assertEqual("IPV, bOPV, fIPV, nOPV2", self.round_1.single_vaccine_names)
+        self.assertEqual("IPV, bOPV, nOPV2", self.round_1.subactivities_single_vaccine_names)
+        self.assertEqual("IPV, bOPV, fIPV, nOPV2", self.round_1.single_vaccine_names_extended)
+
+        self.assertEqual(["IPV", "bOPV", "fIPV", "nOPV2"], self.round_2.single_vaccine_list)
+        self.assertEqual([], self.round_2.subactivities_single_vaccine_list)
+
+    def test_rounds_of_a_campaign_with_round_scopes(self):
+        self.assertEqual(["bOPV", "fIPV", "nOPV2"], self.rs_round_1.single_vaccine_list)
+        self.assertEqual(["mOPV2"], self.rs_round_2.single_vaccine_list)
+        self.assertEqual([], self.rs_round_3.single_vaccine_list)
+        self.assertEqual("", self.rs_round_3.single_vaccine_names)
+
+    def test_sub_activity(self):
+        self.assertEqual(["IPV", "bOPV", "nOPV2"], self.sub_activity.single_vaccine_list)
+        self.assertEqual("IPV, bOPV, nOPV2", self.sub_activity.single_vaccine_names)
+
+    def test_blank_scopes_are_kept_in_the_raw_lists(self):
+        """Only the `single_*` lists skip blank scopes: the raw lists, and the `vaccines` strings built from them,
+        keep the blank value."""
+        self.assertEqual(["", "IPV & bOPV", "fIPV", "fIPV & nOPV2"], self.campaign.vaccines_extended_list)
+        self.assertEqual(", IPV & bOPV, fIPV, fIPV & nOPV2", self.campaign.vaccines_extended)
+        self.assertEqual(["", "mOPV2"], self.rs_round_2.vaccine_list)
+        self.assertEqual(["", "IPV & nOPV2 & bOPV"], self.sub_activity.vaccine_list)
+
+    def test_an_unknown_stored_value_raises(self):
+        """Stored values are parsed strictly (BL-23): a value outside the choices is a data error, not a vaccine."""
+        CampaignScope.objects.filter(campaign=self.campaign, vaccine="fIPV").update(vaccine="mOPV2 & bOPV")
+        properties = [
+            (self.campaign, "campaign_level_single_vaccines_list"),
+            (self.campaign, "single_vaccines_extended_list"),
+            (self.campaign, "single_vaccines_full_list"),
+            (self.round_1, "single_vaccine_list"),
+            (self.round_1, "single_vaccine_list_extended"),
+        ]
+        for obj, name in properties:
+            with self.subTest(property=name), self.assertRaises(ValueError):
+                getattr(obj, name)
+        # The sub-activity scopes don't hold the unknown value.
+        self.assertEqual(["IPV", "bOPV", "nOPV2"], self.sub_activity.single_vaccine_list)
 
 
 class CampaignSaveMethodTest(TestCase, PolioTestCaseMixin):
@@ -578,3 +714,135 @@ class CampaignSaveMethodTest(TestCase, PolioTestCaseMixin):
         campaign.refresh_from_db()
         self.assertEqual(campaign.obr_name, "Test Campaign")
         self.assertEqual(campaign.country, self.country)
+
+
+class VaccineMatrixTestCase(TestCase):
+    """The vaccine constants and helpers of IPV_VACCINE_TYPE_PLAN sections 2, 3 and 5.3.
+
+    These are pure functions, but they are the ones the plan calls the biggest
+    silent-failure risk: "IPV" is a substring of "fIPV", so any comparison that
+    is not token based matches the wrong vaccine.
+    """
+
+    def test_legacy_vaccine_values_keep_their_position(self):
+        """Tests and stored data index VACCINES positionally, so the 4 legacy values must not move."""
+        expected_vaccines = ["mOPV2", "nOPV2", "bOPV", "nOPV2 & bOPV"]
+        received_vaccines = [value for value, _label in VACCINES[:4]]
+        self.assertEqual(expected_vaccines, received_vaccines)
+
+    def test_normalize_vaccine_for_supply_chain_maps_fipv_to_ipv(self):
+        expected_normalizations = {"fIPV": "IPV", "IPV": "IPV", "bOPV": "bOPV", "nOPV2": "nOPV2", "mOPV2": "mOPV2"}
+        for vaccine, expected_vaccine in expected_normalizations.items():
+            with self.subTest(vaccine=vaccine):
+                self.assertEqual(expected_vaccine, normalize_vaccine_for_supply_chain(vaccine))
+
+    def test_scope_vaccines_for_ipv_cover_every_ipv_and_fipv_scope(self):
+        """An IPV stock or VRF must be found from an fIPV or combined scope too (section 5.3)."""
+        expected_vaccines = [
+            "IPV",
+            "fIPV",
+            "IPV & bOPV",
+            "fIPV & bOPV",
+            "IPV & nOPV2",
+            "fIPV & nOPV2",
+            "IPV & nOPV2 & bOPV",
+            "fIPV & nOPV2 & bOPV",
+        ]
+        received_vaccines = scope_vaccines_for_individual_vaccine("IPV")
+        self.assertEqual(sorted(expected_vaccines), sorted(received_vaccines))
+
+    def test_scope_vaccines_for_bopv_cover_the_combinations(self):
+        expected_vaccines = [
+            "bOPV",
+            "nOPV2 & bOPV",
+            "IPV & bOPV",
+            "fIPV & bOPV",
+            "IPV & nOPV2 & bOPV",
+            "fIPV & nOPV2 & bOPV",
+        ]
+        received_vaccines = scope_vaccines_for_individual_vaccine("bOPV")
+        self.assertEqual(sorted(expected_vaccines), sorted(received_vaccines))
+
+    def test_scope_vaccines_for_mopv2_stay_alone(self):
+        expected_vaccines = ["mOPV2"]
+        received_vaccines = scope_vaccines_for_individual_vaccine("mOPV2")
+        self.assertEqual(expected_vaccines, received_vaccines)
+
+    def test_scope_vaccines_for_fipv_are_empty(self):
+        """fIPV is never a supply chain vaccine: callers must normalize before looking up."""
+        self.assertEqual([], scope_vaccines_for_individual_vaccine("fIPV"))
+
+    def test_every_individual_vaccine_has_scope_vaccines(self):
+        for vaccine, _label in INDIVIDUAL_VACCINES:
+            with self.subTest(vaccine=vaccine):
+                self.assertIn(vaccine, scope_vaccines_for_individual_vaccine(vaccine))
+
+    def test_supply_chain_vaccines_for_scope_vaccine_maps_a_scope_onto_its_stocks(self):
+        """What a scope value is supplied by: one VRF and one stock per vaccine."""
+        expected_supply_chain_vaccines = {
+            "mOPV2": ["mOPV2"],
+            "nOPV2 & bOPV": ["bOPV", "nOPV2"],
+            "IPV": ["IPV"],
+            "fIPV": ["IPV"],
+            "fIPV & bOPV": ["IPV", "bOPV"],
+            "IPV & nOPV2": ["IPV", "nOPV2"],
+            "fIPV & nOPV2 & bOPV": ["IPV", "bOPV", "nOPV2"],
+        }
+        for scope_vaccine, expected_vaccines in expected_supply_chain_vaccines.items():
+            with self.subTest(scope_vaccine=scope_vaccine):
+                received_vaccines = supply_chain_vaccines_for_scope_vaccine(scope_vaccine)
+                self.assertEqual(sorted(expected_vaccines), received_vaccines)
+
+    def test_supply_chain_vaccines_never_return_fipv(self):
+        """No VRF type and no stock is ever fIPV, whatever the scope says (section 5.3)."""
+        for vaccine, _label in VACCINES:
+            with self.subTest(vaccine=vaccine):
+                self.assertNotIn("fIPV", supply_chain_vaccines_for_scope_vaccine(vaccine))
+
+    def test_supply_chain_vaccines_of_every_scope_value_are_individual_vaccines(self):
+        individual_vaccines = {value for value, _label in INDIVIDUAL_VACCINES}
+        for vaccine, _label in VACCINES:
+            with self.subTest(vaccine=vaccine):
+                received_vaccines = supply_chain_vaccines_for_scope_vaccine(vaccine)
+                self.assertEqual([], sorted(set(received_vaccines) - individual_vaccines))
+
+    def test_supply_chain_vaccines_of_no_scope_vaccine_are_empty(self):
+        for scope_vaccine in [None, ""]:
+            with self.subTest(scope_vaccine=scope_vaccine):
+                self.assertEqual([], supply_chain_vaccines_for_scope_vaccine(scope_vaccine))
+
+    def test_supply_chain_vaccines_round_trip_with_scope_vaccines(self):
+        """The two helpers are each other's reverse, which is what the queries rely on."""
+        for vaccine, _label in INDIVIDUAL_VACCINES:
+            for scope_vaccine in scope_vaccines_for_individual_vaccine(vaccine):
+                with self.subTest(vaccine=vaccine, scope_vaccine=scope_vaccine):
+                    self.assertIn(vaccine, supply_chain_vaccines_for_scope_vaccine(scope_vaccine))
+
+    def test_matrix_only_allows_real_vaccine_and_virus_values(self):
+        vaccine_values = {value for value, _label in VACCINES}
+        virus_values = {value for value, _label in VIRUSES}
+        for virus, allowed_vaccines in VACCINES_BY_VIRUS.items():
+            with self.subTest(virus=virus):
+                self.assertIn(virus, virus_values)
+                self.assertEqual([], sorted(set(allowed_vaccines) - vaccine_values))
+
+    def test_matrix_allows_ipv_and_fipv_for_every_virus(self):
+        for virus, allowed_vaccines in VACCINES_BY_VIRUS.items():
+            with self.subTest(virus=virus):
+                self.assertIn("IPV", allowed_vaccines)
+                self.assertIn("fIPV", allowed_vaccines)
+
+    def test_invalid_vaccines_for_virus_reports_the_rejected_vaccines_sorted(self):
+        expected_vaccines = ["bOPV", "mOPV2"]
+        received_vaccines = invalid_vaccines_for_virus("cVDPV2", {"mOPV2", "nOPV2", "bOPV"})
+        self.assertEqual(expected_vaccines, received_vaccines)
+
+    def test_invalid_vaccines_for_virus_accepts_what_the_matrix_allows(self):
+        self.assertEqual([], invalid_vaccines_for_virus("cVDPV2", {"nOPV2", "IPV", "fIPV & nOPV2"}))
+
+    def test_invalid_vaccines_for_virus_constrains_nothing_without_a_matrix_row(self):
+        """No virus, or a virus left out of the matrix on purpose (PV2), constrains nothing."""
+        self.assertNotIn("PV2", VACCINES_BY_VIRUS)
+        for virus in [None, "", "PV2"]:
+            with self.subTest(virus=virus):
+                self.assertEqual([], invalid_vaccines_for_virus(virus, {"mOPV2", "bOPV"}))
