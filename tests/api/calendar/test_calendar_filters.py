@@ -19,7 +19,7 @@ from plugins.polio.api.calendar.filter import (
     YEAR_DELTA,
     CalendarPeriodFilterBackend,
 )
-from plugins.polio.preparedness.spreadsheet_manager import *
+from plugins.polio.models import Campaign
 from plugins.polio.tests.api.test import PolioTestCaseMixin
 
 

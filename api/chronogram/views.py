@@ -139,7 +139,6 @@ class ChronogramViewSet(viewsets.ModelViewSet):
 
 @extend_schema(tags=["Polio - Chronogram tasks"])
 class ChronogramTaskViewSet(viewsets.ModelViewSet):
-    filter_backends = [filters.OrderingFilter, django_filters.rest_framework.DjangoFilterBackend]
     filterset_class = ChronogramTaskFilter
     pagination_class = ChronogramPagination
     permission_classes = [HasChronogramPermission | HasChronogramRestrictedWritePermission]  # pyright: ignore[reportGeneralTypeIssues]
@@ -185,7 +184,6 @@ class ChronogramTaskViewSet(viewsets.ModelViewSet):
 
 @extend_schema(tags=["Polio - Chronogram template tasks"])
 class ChronogramTemplateTaskViewSet(viewsets.ModelViewSet):
-    filter_backends = [filters.OrderingFilter, django_filters.rest_framework.DjangoFilterBackend]
     pagination_class = ChronogramPagination
     permission_classes = [HasChronogramPermission]
     serializer_class = ChronogramTemplateTaskSerializer

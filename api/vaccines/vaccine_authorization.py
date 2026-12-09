@@ -20,8 +20,8 @@ from iaso.api.common import (
     Paginator,
     TimestampField,
 )
-from iaso.models import OrgUnit
-from plugins.polio.models import Group, VaccineAuthorization
+from iaso.models import Group, OrgUnit
+from plugins.polio.models import VaccineAuthorization
 from plugins.polio.permissions import (
     POLIO_VACCINE_AUTHORIZATIONS_ADMIN_PERMISSION,
     POLIO_VACCINE_AUTHORIZATIONS_READ_ONLY_PERMISSION,

@@ -200,7 +200,7 @@ class OutgoingStockMovementVirusScanAPITestCase(VaccineStockManagementAPITestBas
         with open(self.INFECTED_FILE_PATH, "rb") as file:
             file_content = file.read()
 
-            outgoing_stock_movement_safe = pm.OutgoingStockMovement.objects.create(
+            pm.OutgoingStockMovement.objects.create(
                 vaccine_stock=self.vaccine_stock,
                 campaign=self.campaign,
                 report_date="2024-01-01",
@@ -215,7 +215,7 @@ class OutgoingStockMovementVirusScanAPITestCase(VaccineStockManagementAPITestBas
                 ),
                 doses_per_vial=20,
             )
-            outgoing_stock_movement_infected = pm.OutgoingStockMovement.objects.create(
+            pm.OutgoingStockMovement.objects.create(
                 vaccine_stock=self.vaccine_stock,
                 campaign=self.campaign,
                 report_date="2024-01-01",
@@ -230,7 +230,7 @@ class OutgoingStockMovementVirusScanAPITestCase(VaccineStockManagementAPITestBas
                 ),
                 doses_per_vial=20,
             )
-            outgoing_stock_movement_pending = pm.OutgoingStockMovement.objects.create(
+            pm.OutgoingStockMovement.objects.create(
                 vaccine_stock=self.vaccine_stock,
                 campaign=self.campaign,
                 report_date="2024-01-01",
@@ -245,7 +245,7 @@ class OutgoingStockMovementVirusScanAPITestCase(VaccineStockManagementAPITestBas
                 ),
                 doses_per_vial=20,
             )
-            outgoing_stock_movement_error = pm.OutgoingStockMovement.objects.create(
+            pm.OutgoingStockMovement.objects.create(
                 vaccine_stock=self.vaccine_stock,
                 campaign=self.campaign,
                 report_date="2024-01-01",
