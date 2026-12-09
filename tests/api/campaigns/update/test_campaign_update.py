@@ -16,8 +16,7 @@ from plugins.polio.models import (
     SubActivity,
     SubActivityScope,
 )
-from plugins.polio.models.base import CampaignType, ReasonForDelay
-from plugins.polio.preparedness.spreadsheet_manager import *
+from plugins.polio.models.base import Campaign, CampaignType, ReasonForDelay
 from plugins.polio.tests.api.test import PolioTestCaseMixin
 from plugins.polio.vaccines.viruses import VACCINES_BY_VIRUS
 
@@ -438,7 +437,7 @@ class UpdateCampaignAPITestCase(APITestCase, PolioTestCaseMixin):
             },
             format="json",
         )
-        jr = self.assertJSONResponse(response, 200)
+        self.assertJSONResponse(response, 200)
         self.assertEqual(1, campaign.rounds.count())
 
         round = campaign.rounds.first()

@@ -1012,7 +1012,7 @@ class VaccineRequestFormViewSet(ModelViewSet):
             context={"vaccine_request_form": instance, "request": request},
         )
         if serializer.is_valid():
-            rel_objs = serializer.save()
+            serializer.save()
             return Response(status=status.HTTP_200_OK, data=serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 

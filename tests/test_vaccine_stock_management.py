@@ -1910,7 +1910,7 @@ class VaccineStockManagementAPITestCase(VaccineStockManagementAPITestBase):
             number=1,
             on_hold=True,
         )
-        round2_all_hold = pm.Round.objects.create(
+        pm.Round.objects.create(
             campaign=campaign_all_rounds_hold,
             started_at=datetime.date(2021, 2, 1),
             ended_at=datetime.date(2021, 2, 28),
@@ -1934,7 +1934,7 @@ class VaccineStockManagementAPITestCase(VaccineStockManagementAPITestBase):
             country=self.country,
             account=self.account,
         )
-        round1_active = pm.Round.objects.create(
+        pm.Round.objects.create(
             campaign=campaign_mixed_rounds,
             started_at=datetime.date(2021, 1, 1),
             ended_at=datetime.date(2021, 1, 31),
@@ -2003,7 +2003,7 @@ class VaccineStockManagementAPITestCase(VaccineStockManagementAPITestBase):
         self.client.force_authenticate(user=self.user_rw_perms)
 
         # Create an earmarked stock for testing
-        earmarked_stock = pm.EarmarkedStock.objects.create(
+        pm.EarmarkedStock.objects.create(
             campaign=self.campaign,
             round=self.campaign_round_1,
             vaccine_stock=self.vaccine_stock,

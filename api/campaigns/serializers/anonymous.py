@@ -1,10 +1,7 @@
 from plugins.polio.api.campaigns.serializers.campaigns import CampaignSerializer
 from plugins.polio.api.campaigns.serializers.shared import CampaignTypeSerializer
 from plugins.polio.api.rounds.serializers import RoundAnonymousSerializer
-from plugins.polio.models import (
-    Campaign,
-)
-from plugins.polio.preparedness.spreadsheet_manager import (
+from plugins.polio.models.base import (
     Campaign,
 )
 

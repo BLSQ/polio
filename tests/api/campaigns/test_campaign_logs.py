@@ -1,8 +1,9 @@
 from django.contrib.auth.models import Permission, User
 
 from hat.audit.models import Modification
+from iaso.models import OrgUnit
 from iaso.test import APITestCase
-from plugins.polio.preparedness.spreadsheet_manager import *
+from plugins.polio.models import Campaign
 
 
 class CampaignLogsAPITestCase(APITestCase):

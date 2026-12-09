@@ -2,17 +2,13 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.mail import send_mail
 
-from hat import settings
 from iaso.api.common import (
     Custom403Exception,
 )
 from iaso.models import Team
-from plugins.polio.models import (
+from plugins.polio.models.base import (
     Campaign,
     Round,
-)
-from plugins.polio.preparedness.spreadsheet_manager import (
-    Campaign,
 )
 from plugins.polio.settings import NOPV2_VACCINE_TEAM_NAME
 

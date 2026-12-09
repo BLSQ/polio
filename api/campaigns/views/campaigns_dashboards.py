@@ -12,10 +12,7 @@ from plugins.polio.api.campaigns.filters.campaign_dashboards_filters import Camp
 from plugins.polio.api.campaigns.filters.search import SearchFilterBackend
 from plugins.polio.api.campaigns.serializers.anonymous import AnonymousCampaignSerializer
 from plugins.polio.api.campaigns.serializers.campaigns import CampaignSerializer
-from plugins.polio.models import (
-    Campaign,
-)
-from plugins.polio.preparedness.spreadsheet_manager import (
+from plugins.polio.models.base import (
     Campaign,
 )
 

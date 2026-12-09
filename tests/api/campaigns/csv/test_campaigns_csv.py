@@ -5,12 +5,11 @@ import io
 from time import gmtime, strftime
 
 from iaso import models as m
-from iaso.models import Account
+from iaso.models import Account, OrgUnit
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION
 from iaso.test import APITestCase
 from plugins.polio.api.campaigns.views.campaigns import CampaignViewSet
-from plugins.polio.models import CampaignScope
-from plugins.polio.preparedness.spreadsheet_manager import *
+from plugins.polio.models import Campaign, CampaignScope
 
 
 class PolioAPICampaignCsvTestCase(APITestCase):
