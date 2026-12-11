@@ -7,6 +7,8 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.styles.borders import Border, Side
 
+from plugins.polio.vaccines.vaccines import BOPV, MOPV2, NOPV2, NOPV2_BOPV
+
 
 CALENDAR_COLUMNS_CELL_WIDTH = 25.75
 CALENDAR_FIRST_COLUMN_CELL_WIDTH = 35.00
@@ -158,7 +160,12 @@ def polio_vaccines(vaccine: str) -> Optional[str]:
         returns:
             None when the color vaccine doesn't exist or the matching color when the vaccine exists
     """
-    vaccine_color = {"nOPV2": "00b0f0", "mOPV2": "66ff66", "bOPV": "ffff00", "nOPV2 & bOPV": "b04ccf"}
+    vaccine_color = {
+        NOPV2.value: "00b0f0",
+        MOPV2.value: "66ff66",
+        BOPV.value: "ffff00",
+        NOPV2_BOPV.value: "b04ccf",
+    }
     if vaccine not in vaccine_color:
         return None
 
