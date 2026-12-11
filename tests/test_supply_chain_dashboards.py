@@ -8,6 +8,7 @@ from iaso.models.org_unit import OrgUnit, OrgUnitType
 from iaso.test import APITestCase
 from plugins.polio.models import (
     Campaign,
+    CampaignScope,
     DestructionReport,
     OutgoingStockMovement,
     RoundScope,
@@ -282,3 +283,102 @@ class SupplyChainDashboardsAPITestCase(APITestCase):
         self.assertEqual(vrf2["id"], new_vrf.id)
         self.assertEqual(vrf2["form_a_reception_date"], str(new_forma.form_a_reception_date))
         self.assertEqual(vrf2["destruction_report_reception_date"], str(last_dr.rrt_destruction_report_reception_date))
+
+    # The destruction report window of a VRF closes when the next campaign using the same vaccine
+    # starts. The VRF campaign's first round starts on 2022-01-01 and the later campaigns on
+    # 2022-03-01, so the first report below is inside the window and the second one isn't.
+    IN_WINDOW_REPORT_DATE = date(2022, 2, 15)
+    AFTER_WINDOW_REPORT_DATE = date(2022, 3, 15)
+
+    def create_vrf_with_destruction_reports(self, vaccine):
+        """A VRF of `self.campaign`, its stock, and a destruction report on each side of 2022-03-01."""
+        vrf = VaccineRequestForm.objects.create(
+            campaign=self.campaign,
+            date_vrf_signature=timezone.now().date(),
+            date_vrf_reception=timezone.now().date(),
+            date_dg_approval=timezone.now().date(),
+            quantities_ordered_in_doses=1000,
+            vaccine_type=vaccine,
+        )
+        vrf.rounds.set([self.round_1, self.round_2])
+        stock = VaccineStock.objects.create(country=self.country, vaccine=vaccine, account=self.account)
+        for reception_date in [self.IN_WINDOW_REPORT_DATE, self.AFTER_WINDOW_REPORT_DATE]:
+            DestructionReport.objects.create(
+                vaccine_stock=stock,
+                rrt_destruction_report_reception_date=reception_date,
+                destruction_report_date=reception_date,
+                unusable_vials_destroyed=5,
+                action="destroyed",
+                doses_per_vial=5,
+            )
+        return vrf
+
+    def create_later_campaign(self, obr_name, vaccine, *, separate_scopes_per_round=False):
+        """A campaign of the same country starting on 2022-03-01, with one campaign or round scope.
+        The scope group holds an org unit: the campaign vaccine lists ignore empty scopes."""
+        campaign = Campaign.objects.create(
+            obr_name=obr_name,
+            account=self.account,
+            initial_org_unit=self.country,
+            separate_scopes_per_round=separate_scopes_per_round,
+        )
+        round = Round.objects.create(
+            campaign=campaign, number=1, started_at=date(2022, 3, 1), ended_at=date(2022, 3, 10)
+        )
+        district_type, _ = OrgUnitType.objects.get_or_create(name="district", defaults={"short_name": "dis"})
+        district = OrgUnit.objects.create(
+            name=f"{obr_name} district", org_unit_type=district_type, version=self.source_version_1
+        )
+        group = m.Group.objects.create(name=f"{obr_name} scope")
+        group.org_units.add(district)
+        if separate_scopes_per_round:
+            RoundScope.objects.create(round=round, vaccine=vaccine, group=group)
+        else:
+            CampaignScope.objects.create(campaign=campaign, vaccine=vaccine, group=group)
+        return campaign
+
+    def get_destruction_report_reception_dates(self):
+        response = self.client.get(self.vrf_url)
+        received = self.assertJSONResponse(response, 200)
+        return {result["id"]: result["destruction_report_reception_date"] for result in received["results"]}
+
+    def test_vrf_destruction_report_window_is_closed_by_a_combined_campaign(self):
+        """A `nOPV2 & bOPV` campaign uses both the nOPV2 and the bOPV vaccines, so it closes the
+        window of a VRF of either one."""
+        self.client.force_authenticate(self.authorized_user_read)
+        vrfs = {vaccine: self.create_vrf_with_destruction_reports(vaccine) for vaccine in ["nOPV2", "bOPV"]}
+        self.create_later_campaign("nOPV2-bOPV-follow-up", "nOPV2 & bOPV")
+
+        received = self.get_destruction_report_reception_dates()
+
+        for vaccine, vrf in vrfs.items():
+            with self.subTest(vaccine=vaccine):
+                self.assertEqual(str(self.IN_WINDOW_REPORT_DATE), received[vrf.id])
+
+    def test_vrf_destruction_report_window_is_closed_by_a_round_scope(self):
+        self.client.force_authenticate(self.authorized_user_read)
+        nopv2_vrf = self.create_vrf_with_destruction_reports("nOPV2")
+        self.create_later_campaign("nOPV2-bOPV-rounds", "nOPV2 & bOPV", separate_scopes_per_round=True)
+
+        received = self.get_destruction_report_reception_dates()
+
+        self.assertEqual(str(self.IN_WINDOW_REPORT_DATE), received[nopv2_vrf.id])
+
+    def test_vrf_destruction_report_window_stays_open_after_a_campaign_using_another_vaccine(self):
+        self.client.force_authenticate(self.authorized_user_read)
+        nopv2_vrf = self.create_vrf_with_destruction_reports("nOPV2")
+        self.create_later_campaign("mOPV2-follow-up", "mOPV2")
+
+        received = self.get_destruction_report_reception_dates()
+
+        self.assertEqual(str(self.AFTER_WINDOW_REPORT_DATE), received[nopv2_vrf.id])
+
+    def test_an_unknown_stored_value_raises(self):
+        """The dashboard reads `campaign.single_vaccines_extended_list`, which parses stored scope
+        values strictly: a value outside the choices is a data error, not something to skip."""
+        self.client.force_authenticate(self.authorized_user_read)
+        self.create_vrf_with_destruction_reports("nOPV2")
+        self.create_later_campaign("unknown-follow-up", "mOPV2 & bOPV")
+
+        with self.assertRaises(ValueError):
+            self.client.get(self.vrf_url)
