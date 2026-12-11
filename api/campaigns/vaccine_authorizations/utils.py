@@ -11,6 +11,7 @@ from plugins.polio.models.base import (
     Round,
 )
 from plugins.polio.settings import NOPV2_VACCINE_TEAM_NAME
+from plugins.polio.vaccines.vaccines import NOPV2
 
 
 def send_missing_vaccine_authorization_for_campaign_email(obr_name, org_unit, account):
@@ -53,7 +54,7 @@ def check_total_doses_requested(vaccine_authorization, nOPV2_rounds, current_cam
 
         existing_nopv2_rounds = []
         for r in campaigns_rounds:
-            if "nOPV2" in r.vaccine_names:
+            if NOPV2.value in r.single_vaccine_list:
                 existing_nopv2_rounds.append(r)
 
         for r in existing_nopv2_rounds:
