@@ -30,6 +30,8 @@ logger = getLogger(__name__)
 
 # you need to create a polio.Config object with this key in the DB
 PREPAREDNESS_TEMPLATE_CONFIG_KEY = "preparedness_template_id"
+# optional top-level key in the config above: ID of the Shared Drive folder where spreadsheets are created
+PREPAREDNESS_FOLDER_CONFIG_KEY = "folder_id"
 
 
 def get_config_for_country(config, country):
@@ -47,9 +49,16 @@ def create_spreadsheet(title: str, lang: str, config_for_country):
         # We allow it for future dev but display an error to avoid carelessly adding new language
         logger.error("Unsupported lang for preparedness template")
     template = config_for_country.get(lang.lower())
-    logger.info(f"Creating spreadsheet {title} from {template}")
+    # Service accounts created after April 2025 have no Drive storage quota: the copy must be created
+    # in a Shared Drive folder where the service account is a member (Content manager or Contributor).
+    folder_id = get_google_config(PREPAREDNESS_TEMPLATE_CONFIG_KEY).get(PREPAREDNESS_FOLDER_CONFIG_KEY)
+    if not folder_id:
+        logger.error(
+            f"missing folder_id value in Config {PREPAREDNESS_TEMPLATE_CONFIG_KEY} - spreadsheets now need a folder ID"
+        )
+    logger.info(f"Creating spreadsheet {title} from {template} in folder {folder_id}")
 
-    spreadsheet = client.copy(template, title)
+    spreadsheet = client.copy(template, title, folder_id=folder_id)
     logger.info(f"Created spreadsheet {spreadsheet.url}")
     spreadsheet.share(None, perm_type="anyone", role="writer", with_link=True)
     return spreadsheet
