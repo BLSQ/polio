@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import overload
 
 from django.utils.translation import gettext_lazy as _
 
@@ -33,17 +34,26 @@ ALL_VIRUSES: tuple[Virus, ...] = (PV1, PV2, PV3, CVDPV2, WPV1, PV1_CVDPV2, CVDPV
 _VIRUS_BY_VALUE: dict[str, Virus] = {virus.value: virus for virus in ALL_VIRUSES}
 
 
-def get_virus(value: str) -> Virus:
-    """The Virus stored as `value`. Raises ValueError for any other string."""
-    try:
-        return _VIRUS_BY_VALUE[value]
-    except KeyError:
-        raise ValueError(f"Unknown virus: {value!r}") from None
+_RAISE = object()
 
 
-def find_virus(value: str | None) -> Virus | None:
-    """`get_virus` for inputs that may be unknown, like legacy rows: None instead of raising."""
-    return _VIRUS_BY_VALUE.get(value or "")
+@overload
+def get_virus(value: str) -> Virus: ...
+
+
+@overload
+def get_virus(value: str | None, default: Virus | None) -> Virus | None: ...
+
+
+def get_virus(value, default=_RAISE):
+    """The Virus stored as `value`. Raises ValueError for an unknown or blank value, unless a
+    `default` is given, which is then returned instead."""
+    virus = _VIRUS_BY_VALUE.get(value or "")
+    if virus is None:
+        if default is _RAISE:
+            raise ValueError(f"Unknown virus: {value!r}")
+        return default
+    return virus
 
 
 # Field choices: Campaign.virus

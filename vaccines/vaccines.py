@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import overload
 
 from django.utils.translation import gettext_lazy as _
 
@@ -68,18 +69,26 @@ ALL_VACCINES: tuple[Vaccine, ...] = (
 _VACCINE_BY_VALUE: dict[str, Vaccine] = {vaccine.value: vaccine for vaccine in ALL_VACCINES}
 
 
-def get_vaccine(value: str) -> Vaccine:
-    """The Vaccine stored as `value`. Raises ValueError for any other string: no case folding,
-    no reordering of a combination."""
-    try:
-        return _VACCINE_BY_VALUE[value]
-    except KeyError:
-        raise ValueError(f"Unknown vaccine: {value!r}") from None
+_RAISE = object()
 
 
-def find_vaccine(value: str | None) -> Vaccine | None:
-    """`get_vaccine` for inputs that may be unknown, like API parameters: None instead of raising."""
-    return _VACCINE_BY_VALUE.get(value or "")
+@overload
+def get_vaccine(value: str) -> Vaccine: ...
+
+
+@overload
+def get_vaccine(value: str | None, default: Vaccine | None) -> Vaccine | None: ...
+
+
+def get_vaccine(value, default=_RAISE):
+    """The Vaccine stored as `value`. Raises ValueError for an unknown or blank value,
+    unless a `default` is given, which is then returned instead."""
+    vaccine = _VACCINE_BY_VALUE.get(value or "")
+    if vaccine is None:
+        if default is _RAISE:
+            raise ValueError(f"Unknown vaccine: {value!r}")
+        return default
+    return vaccine
 
 
 def scope_vaccines() -> list[Vaccine]:
