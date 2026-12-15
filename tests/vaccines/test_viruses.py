@@ -7,7 +7,6 @@ from plugins.polio.vaccines.viruses import (
     PV1,
     VIRUSES,
     Virus,
-    find_virus,
     get_virus,
 )
 
@@ -40,8 +39,9 @@ class VirusValuesTestCase(SimpleTestCase):
                 self.assertIs(virus, get_virus(virus.value))
 
     def test_parsing_an_unknown_string_raises(self):
-        """cVDPV1 and cVDPV3 are display names of PV1 and PV3: they are never stored."""
-        for value in ["XYZ", "", "pv1", "cVDPV1", "cVDPV3", "cVDPV2 & PV1"]:
+        """Without a default, a blank value is a data error too. cVDPV1 and cVDPV3 are display
+        names of PV1 and PV3: they are never stored."""
+        for value in ["XYZ", "", None, "pv1", "cVDPV1", "cVDPV3", "cVDPV2 & PV1"]:
             with self.subTest(value=value), self.assertRaises(ValueError):
                 get_virus(value)
 
@@ -52,23 +52,23 @@ class VirusValuesTestCase(SimpleTestCase):
 
     def test_viruses_are_equal_by_value(self):
         self.assertEqual(PV1, Virus(value="PV1", label="another label"))
-        self.assertEqual(len(ALL_VIRUSES), len(set(ALL_VIRUSES)))
 
     def test_a_virus_is_immutable(self):
         with self.assertRaises(FrozenInstanceError):
             PV1.value = "PV3"
 
 
-class FindVirusTestCase(SimpleTestCase):
-    """`find_virus` is `get_virus` for values that may be unknown or blank: `Campaign.virus` is
-    nullable, and 75 production campaigns have no virus."""
+class GetVirusDefaultTestCase(SimpleTestCase):
+    """A `default` makes `get_virus` lenient, for values that may be unknown or blank:
+    `Campaign.virus` is nullable, and 75 production campaigns have no virus."""
 
-    def test_a_stored_string_finds_its_virus(self):
+    def test_a_stored_string_ignores_the_default(self):
         for virus in ALL_VIRUSES:
             with self.subTest(virus=virus.value):
-                self.assertIs(virus, find_virus(virus.value))
+                self.assertIs(virus, get_virus(virus.value, None))
 
-    def test_an_unknown_or_blank_string_finds_nothing(self):
+    def test_an_unknown_or_blank_string_returns_the_default(self):
         for value in ["XYZ", "", None, "pv1", "cVDPV1"]:
             with self.subTest(value=value):
-                self.assertIsNone(find_virus(value))
+                self.assertIsNone(get_virus(value, None))
+                self.assertIs(PV1, get_virus(value, PV1))

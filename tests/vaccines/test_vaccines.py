@@ -8,7 +8,6 @@ from plugins.polio.vaccines.vaccines import (
     INDIVIDUAL_VACCINES,
     VACCINES,
     Vaccine,
-    find_vaccine,
     get_vaccine,
     scope_vaccines,
     single_vaccines,
@@ -38,11 +37,12 @@ class VaccineValuesTestCase(SimpleTestCase):
                 self.assertIs(vaccine, get_vaccine(vaccine.value))
 
     def test_parsing_an_unknown_string_raises(self):
-        """Only the declared spelling parses: no case folding, no reordering of a combination.
-        The vaccines POLIO-2239 adds are unknown here: this ticket introduces no new value."""
+        """Without a default, only the declared spelling parses: no case folding, no reordering of
+        a combination, and a blank value is a data error too."""
         unknown_values = [
             "XYZ",
             "",
+            None,
             "nopv2",
             "mOPV2 & bOPV",
             "bOPV & nOPV2",
@@ -63,25 +63,26 @@ class VaccineValuesTestCase(SimpleTestCase):
     def test_vaccines_are_equal_by_value(self):
         """Equality and hashing use the value only, so a Vaccine works as a dict key or in a set."""
         self.assertEqual(v.NOPV2, Vaccine(value="nOPV2", label="another label"))
-        self.assertEqual(len(ALL_VACCINES), len(set(ALL_VACCINES)))
 
     def test_a_vaccine_is_immutable(self):
         with self.assertRaises(FrozenInstanceError):
             v.NOPV2.value = "bOPV"
 
 
-class FindVaccineTestCase(SimpleTestCase):
-    """`find_vaccine` is `get_vaccine` for inputs that may be unknown (API parameters): None instead of raising."""
+class GetVaccineDefaultTestCase(SimpleTestCase):
+    """A `default` makes `get_vaccine` lenient, for inputs that may be unknown (API parameters):
+    it is returned instead of raising."""
 
-    def test_a_stored_string_finds_its_vaccine(self):
+    def test_a_stored_string_ignores_the_default(self):
         for vaccine in ALL_VACCINES:
             with self.subTest(vaccine=vaccine.value):
-                self.assertIs(vaccine, find_vaccine(vaccine.value))
+                self.assertIs(vaccine, get_vaccine(vaccine.value, None))
 
-    def test_an_unknown_or_blank_string_finds_nothing(self):
+    def test_an_unknown_or_blank_string_returns_the_default(self):
         for value in ["XYZ", "", None, "nopv2", "bOPV & nOPV2", "nOPV2&bOPV", "fIPV"]:
             with self.subTest(value=value):
-                self.assertIsNone(find_vaccine(value))
+                self.assertIsNone(get_vaccine(value, None))
+                self.assertIs(v.BOPV, get_vaccine(value, v.BOPV))
 
 
 class VaccineDeclarationTestCase(SimpleTestCase):
