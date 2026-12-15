@@ -30,7 +30,7 @@ logger = getLogger(__name__)
 
 # you need to create a polio.Config object with this key in the DB
 PREPAREDNESS_TEMPLATE_CONFIG_KEY = "preparedness_template_id"
-# optional top-level key in the config above: ID of the Shared Drive folder where spreadsheets are created
+# required top-level key in the config above: ID of the Shared Drive folder where spreadsheets are created
 PREPAREDNESS_FOLDER_CONFIG_KEY = "folder_id"
 
 
@@ -53,9 +53,9 @@ def create_spreadsheet(title: str, lang: str, config_for_country):
     # in a Shared Drive folder where the service account is a member (Content manager or Contributor).
     folder_id = get_google_config(PREPAREDNESS_TEMPLATE_CONFIG_KEY).get(PREPAREDNESS_FOLDER_CONFIG_KEY)
     if not folder_id:
-        logger.error(
-            f"missing folder_id value in Config {PREPAREDNESS_TEMPLATE_CONFIG_KEY} - spreadsheets now need a folder ID"
-        )
+        message = f"Missing '{PREPAREDNESS_FOLDER_CONFIG_KEY}' value in Config '{PREPAREDNESS_TEMPLATE_CONFIG_KEY}'"
+        logger.error(message)
+        raise exceptions.ValidationError({PREPAREDNESS_FOLDER_CONFIG_KEY: message})
     logger.info(f"Creating spreadsheet {title} from {template} in folder {folder_id}")
 
     spreadsheet = client.copy(template, title, folder_id=folder_id)
