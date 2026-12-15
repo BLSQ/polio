@@ -1,12 +1,13 @@
 from iaso.test import SwaggerTestCaseMixin
+from plugins.polio.api.campaigns.serializers.dropdown import CampaignDropdownOptionSerializer
 from plugins.polio.models import (
-    VACCINES,
     CampaignScope,
     RoundScope,
     SubActivity,
     SubActivityScope,
 )
-from plugins.polio.tests.api.campaigns.dropdown.common import BASE_URL, CampaignDropdownAPIBase
+from plugins.polio.tests.api.campaigns.dropdown.common import CampaignDropdownAPIBase
+from plugins.polio.vaccines.vaccines import VACCINES
 
 
 class CampaignDropdownSerializersAPITestCase(SwaggerTestCaseMixin, CampaignDropdownAPIBase):
@@ -139,13 +140,15 @@ class CampaignDropdownSerializersAPITestCase(SwaggerTestCaseMixin, CampaignDropd
     def test_an_unknown_stored_value_raises(self):
         """Stored scope values are parsed strictly: a value that isn't a known vaccine is a data
         error, not something to advertise as is."""
-        self.client.force_authenticate(self.user)
         self.campaign.scopes.all().delete()
-        unknown_scope = CampaignScope.objects.create(campaign=self.campaign, vaccine="mOPV2 & bOPV")
-        unknown_scope.group.org_units.add(self.district)
+        CampaignScope.objects.create(campaign=self.campaign, vaccine="mOPV2 & bOPV")
 
-        with self.assertRaises(ValueError):
-            self.client.get(BASE_URL)
+        serializer = CampaignDropdownOptionSerializer(self.campaign)
+
+        with self.assertRaises(ValueError) as error:
+            _ = serializer.data
+
+        self.assertEqual("Unknown vaccine: 'mOPV2 & bOPV'", str(error.exception))
 
     def test_vaccines_of_a_mix_of_scopes(self):
         """Campaign, round and sub-activity scopes, the combination, and scopes whose group holds

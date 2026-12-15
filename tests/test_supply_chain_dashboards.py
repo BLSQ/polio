@@ -1,6 +1,7 @@
 from datetime import date
 
 from django.utils import timezone
+from rest_framework import status
 
 from iaso import models as m
 from iaso.models.base import Account
@@ -114,38 +115,38 @@ class SupplyChainDashboardsAPITestCase(APITestCase):
     def test_user_has_permission_vrf(self):
         self.client.force_authenticate(self.unauthorized_user)
         response = self.client.get(self.vrf_url)
-        self.assertJSONResponse(response, 403)
+        self.assertJSONResponse(response, status.HTTP_403_FORBIDDEN)
 
         self.client.force_authenticate(self.authorized_user_read)
         response = self.client.get(self.vrf_url)
-        self.assertJSONResponse(response, 200)
+        self.assertJSONResponse(response, status.HTTP_200_OK)
 
     def test_user_has_permission_pre_alert(self):
         self.client.force_authenticate(self.unauthorized_user)
         response = self.client.get(self.pre_alerts_url)
-        self.assertJSONResponse(response, 403)
+        self.assertJSONResponse(response, status.HTTP_403_FORBIDDEN)
 
         self.client.force_authenticate(self.authorized_user_read)
         response = self.client.get(self.pre_alerts_url)
-        self.assertJSONResponse(response, 200)
+        self.assertJSONResponse(response, status.HTTP_200_OK)
 
     def test_user_has_permission_arrival_reports(self):
         self.client.force_authenticate(self.unauthorized_user)
         response = self.client.get(self.arrival_reports_url)
-        self.assertJSONResponse(response, 403)
+        self.assertJSONResponse(response, status.HTTP_403_FORBIDDEN)
 
         self.client.force_authenticate(self.authorized_user_read)
         response = self.client.get(self.arrival_reports_url)
-        self.assertJSONResponse(response, 200)
+        self.assertJSONResponse(response, status.HTTP_200_OK)
         # uncomment when write permission is effectively read-write
         # self.client.force_authenticate(self.authorized_user_write)
         # response = self.client.get(self.arrival_reports_url)
-        # self.assertJSONResponse(response, 200)
+        # self.assertJSONResponse(response, status.HTTP_200_OK)
 
     def test_vrf_filters_by_account(self):
         self.client.force_authenticate(self.authorized_user_read)
         response = self.client.get(self.vrf_url)
-        jr = self.assertJSONResponse(response, 200)
+        jr = self.assertJSONResponse(response, status.HTTP_200_OK)
         results = jr["results"]
         self.assertEqual(len(results), 1)
         vrf = results[0]
@@ -156,7 +157,7 @@ class SupplyChainDashboardsAPITestCase(APITestCase):
 
         response = self.client.get(self.vrf_url)
 
-        jr = self.assertJSONResponse(response, 200)
+        jr = self.assertJSONResponse(response, status.HTTP_200_OK)
         results = jr["results"]
         self.assertEqual(len(results), 1)
         vrf = results[0]
@@ -174,7 +175,7 @@ class SupplyChainDashboardsAPITestCase(APITestCase):
     def test_pre_alerts_filters_by_account(self):
         self.client.force_authenticate(self.authorized_user_read)
         response = self.client.get(self.pre_alerts_url)
-        jr = self.assertJSONResponse(response, 200)
+        jr = self.assertJSONResponse(response, status.HTTP_200_OK)
         results = jr["results"]
         self.assertEqual(len(results), 1)
         pre_alert = results[0]
@@ -183,7 +184,7 @@ class SupplyChainDashboardsAPITestCase(APITestCase):
     def test_arrival_reports_filters_by_account(self):
         self.client.force_authenticate(self.authorized_user_read)
         response = self.client.get(self.arrival_reports_url)
-        jr = self.assertJSONResponse(response, 200)
+        jr = self.assertJSONResponse(response, status.HTTP_200_OK)
         results = jr["results"]
         self.assertEqual(len(results), 1)
         arrival_report = results[0]
@@ -264,7 +265,7 @@ class SupplyChainDashboardsAPITestCase(APITestCase):
         )
 
         response = self.client.get(self.vrf_url)
-        jr = self.assertJSONResponse(response, 200)
+        jr = self.assertJSONResponse(response, status.HTTP_200_OK)
         results = jr["results"]
         self.assertEqual(len(results), 2)
         vrf1 = results[0]
@@ -339,7 +340,7 @@ class SupplyChainDashboardsAPITestCase(APITestCase):
 
     def get_destruction_report_reception_dates(self):
         response = self.client.get(self.vrf_url)
-        received = self.assertJSONResponse(response, 200)
+        received = self.assertJSONResponse(response, status.HTTP_200_OK)
         return {result["id"]: result["destruction_report_reception_date"] for result in received["results"]}
 
     def test_vrf_destruction_report_window_is_closed_by_a_combined_campaign(self):
