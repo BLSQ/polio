@@ -106,7 +106,7 @@ class VaccineStockEarmarkedTests(APITestCase):
         self.client.force_authenticate(self.user_rw_perms)
 
         # Create earmarked stock of type USED
-        earmarked_stock = pm.EarmarkedStock.objects.create(
+        pm.EarmarkedStock.objects.create(
             vaccine_stock=self.vaccine_stock,
             campaign=self.campaign,
             round=self.round,
@@ -136,7 +136,7 @@ class VaccineStockEarmarkedTests(APITestCase):
         self.client.force_authenticate(self.user_rw_perms)
 
         # Create earmarked stock of type CREATED
-        earmarked_stock = pm.EarmarkedStock.objects.create(
+        pm.EarmarkedStock.objects.create(
             vaccine_stock=self.vaccine_stock,
             campaign=self.campaign,
             round=self.round,

@@ -35,7 +35,7 @@ BudgetManager = models.Manager.from_queryset(BudgetStepQuerySet)
 # source : https://stackoverflow.com/questions/29034721/check-if-model-field-exists-in-django
 def model_field_exists(campaign, field):
     campaign_fields = dir(campaign)
-    return True if field in campaign_fields else False
+    return field in campaign_fields
 
 
 class BudgetProcess(SoftDeletableModel):
@@ -157,15 +157,18 @@ class BudgetStepFile(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    def get_absolute_url(self):
-        return reverse("BudgetStep-files", kwargs={"pk": self.step_id, "file_pk": self.id})
-
     class Meta:
         verbose_name = "Budget Step File"
         verbose_name_plural = "Budget Step Files"
 
-    def __repr__(self):
+    def __str__(self) -> str:
         return f"{self.step}, {self.filename}"
+
+    def __repr__(self) -> str:
+        return f"{self.step}, {self.filename}"
+
+    def get_absolute_url(self) -> str:
+        return reverse("BudgetStep-files", kwargs={"pk": self.step_id, "file_pk": self.id})
 
 
 class BudgetStepLink(SoftDeletableModel):
@@ -189,7 +192,9 @@ def validator_template(value: str):
         # this will raise an error if the template cannot be parsed
         Engine.get_default().from_string(value)
     except TemplateSyntaxError as e:
-        raise ValidationError(_("Error in template: %(error)s"), code="invalid_template", params={"error": str(e)})
+        raise ValidationError(
+            _("Error in template: %(error)s"), code="invalid_template", params={"error": str(e)}
+        ) from e
 
 
 class MailTemplate(models.Model):
@@ -280,8 +285,8 @@ class MailTemplate(models.Model):
                 skipped_attachements = len(list(budget_step.files.all()))
                 file_url = base_url + f.get_absolute_url()
                 attachments.append({"url": generate_auto_authentication_link(file_url, receiver), "name": f.filename})
-        for l in budget_step.links.all():
-            attachments.append({"url": l.url, "name": l.alias})
+        for link in budget_step.links.all():
+            attachments.append({"url": link.url, "name": link.alias})
 
         context = Context(
             {
@@ -354,6 +359,9 @@ class WorkflowModel(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     definition = models.JSONField()
+
+    def __str__(self) -> str:
+        return f"Workflow #{self.pk}"
 
 
 @time_cache(60)

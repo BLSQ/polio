@@ -51,7 +51,7 @@ class Migration(migrations.Migration):
                 (
                     "group",
                     models.OneToOneField(
-                        default=plugins.polio.models.make_group_subactivity_scope,
+                        default=plugins.polio.models.base.make_group_subactivity_scope,
                         on_delete=django.db.models.deletion.CASCADE,
                         related_name="subactivityScope",
                         to="iaso.group",

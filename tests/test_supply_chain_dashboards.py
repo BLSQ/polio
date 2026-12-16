@@ -221,16 +221,16 @@ class SupplyChainDashboardsAPITestCase(APITestCase):
         org_units_group_1.org_units.add(district_1)
         org_units_group_1.save()
 
-        rs = RoundScope.objects.create(vaccine=self.vaccine_type, round=new_vrf_round_1, group=org_units_group_1)
+        RoundScope.objects.create(vaccine=self.vaccine_type, round=new_vrf_round_1, group=org_units_group_1)
 
         new_vrf_round_2 = Round.objects.create(
             campaign=new_campaign, number=2, started_at=date(2024, 1, 1), ended_at=date(2024, 1, 10)
         )
         new_vrf.rounds.set([new_vrf_round_1, new_vrf_round_2])
-        new_pre_alert = VaccinePreAlert.objects.create(
+        VaccinePreAlert.objects.create(
             request_form=new_vrf, date_pre_alert_reception=timezone.now().date(), doses_per_vial=20
         )
-        new_arrival_report = VaccineArrivalReport.objects.create(
+        VaccineArrivalReport.objects.create(
             request_form=new_vrf, arrival_report_date=timezone.now().date(), doses_received=2000, doses_per_vial=20
         )
 

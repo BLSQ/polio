@@ -95,6 +95,7 @@ def make_find_orgunit_for_campaign(cs):
             return find_orgunit_in_cache(regions_cache, region, district)
         if country and not pd.isna(country):
             return find_orgunit_in_cache(countries_cache, country)
+        return None
 
     return find_orgunit
 
@@ -305,10 +306,7 @@ class FormAStocksViewSetV2(viewsets.ViewSet):
             campaigns = Campaign.objects.filter(deleted_at=None).all()
             if country:
                 campaigns = campaigns.filter(country_id=country)
-            if len(campaigns) == 0:
-                r = "{}"
-            else:
-                r = get_forma_scope_df(campaigns).to_json(orient="table")
+            r = "{}" if len(campaigns) == 0 else get_forma_scope_df(campaigns).to_json(orient="table")
             cache.set(cache_key, r, 60 * 60)
 
         return HttpResponse(r, content_type="application/json")

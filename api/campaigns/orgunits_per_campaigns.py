@@ -14,7 +14,7 @@ def org_unit_as_array(o):
     res = [o.campaign_id, o.campaign_obr, o.id, o.name, o.org_unit_type.name]
 
     parent = o
-    for i in range(4):
+    for _i in range(4):
         if parent:
             parent = parent.parent
         if parent:

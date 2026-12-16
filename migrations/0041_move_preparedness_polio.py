@@ -6,10 +6,7 @@ def move_preparedness_to_round(apps, schema_editor):
     Round = apps.get_model("polio", "Round")
     campaigns = Campaign.objects.filter(preperadness_spreadsheet_url__isnull=False)
     for c in campaigns:
-        if not c.round_one:
-            round = Round()
-        else:
-            round = c.round_one
+        round = Round() if not c.round_one else c.round_one
         round.preparedness_spreadsheet_url = c.preperadness_spreadsheet_url
 
         round.save()

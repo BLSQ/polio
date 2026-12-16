@@ -75,7 +75,7 @@ def validate_rounds_and_campaign(data, current_user=None, force_rounds=True, for
             data["campaign"] = new_campaign
     except Campaign.DoesNotExist:
         if force_campaign:
-            raise forms.ValidationError(f"No campaign with obr_name {campaign_obr_name} found.")
+            raise forms.ValidationError(f"No campaign with obr_name {campaign_obr_name} found.") from None
 
     if isinstance(rounds_data, list):
         new_rounds = []
@@ -87,9 +87,13 @@ def validate_rounds_and_campaign(data, current_user=None, force_rounds=True, for
                         raise forms.ValidationError("Rounds without scope are not allowed")
                     new_rounds.append(round_obj)
                 except Round.MultipleObjectsReturned:
-                    raise forms.ValidationError(f"Multiple rounds with number {round['number']} found in the campaign.")
+                    raise forms.ValidationError(
+                        f"Multiple rounds with number {round['number']} found in the campaign."
+                    ) from None
                 except Round.DoesNotExist:
-                    raise forms.ValidationError(f"No round with number {round['number']} found in the campaign.")
+                    raise forms.ValidationError(
+                        f"No round with number {round['number']} found in the campaign."
+                    ) from None
             elif hasattr(round, "campaign") and round.campaign != new_campaign:
                 raise forms.ValidationError("Each round's campaign must be the same as the form's campaign.")
             elif not round.actual_scopes:
@@ -107,11 +111,10 @@ def validate_rounds_and_campaign(data, current_user=None, force_rounds=True, for
             data["rounds"] = new_rounds
         except AttributeError:
             if force_rounds:
-                raise forms.ValidationError("Couldn't find any rounds.")
+                raise forms.ValidationError("Couldn't find any rounds.") from None
 
-    if current_user and new_campaign:
-        if not current_user.iaso_profile.account == new_campaign.account:
-            raise forms.ValidationError("The selected account must be the same as the user's account.")
+    if current_user and new_campaign and not current_user.iaso_profile.account == new_campaign.account:
+        raise forms.ValidationError("The selected account must be the same as the user's account.")
 
     return data
 
@@ -174,14 +177,15 @@ class NestedVaccinePreAlertSerializerForPatch(NestedVaccinePreAlertSerializerFor
     can_edit = serializers.SerializerMethodField()
 
     class Meta(NestedVaccinePreAlertSerializerForPost.Meta):
-        fields = NestedVaccinePreAlertSerializerForPost.Meta.fields + [
+        fields = [
+            *NestedVaccinePreAlertSerializerForPost.Meta.fields,
             "id",
             "can_edit",
         ]
 
     def validate(self, attrs: Any) -> Any:
         # at least one of the other fields must be present
-        if not any(key in attrs.keys() for key in NestedVaccinePreAlertSerializerForPost.Meta.fields):
+        if not any(key in attrs for key in NestedVaccinePreAlertSerializerForPost.Meta.fields):
             raise serializers.ValidationError("At least one of the fields must be present.")
 
         validated_data = super().validate(attrs)
@@ -200,7 +204,7 @@ class NestedVaccinePreAlertSerializerForPatch(NestedVaccinePreAlertSerializerFor
 
         # Check if any values are actually different
         is_different = False
-        for key in attrs.keys():
+        for key in attrs:
             if key == "file":
                 # Skip if no new document is being uploaded
                 if not attrs[key]:
@@ -292,14 +296,15 @@ class NestedVaccineArrivalReportSerializerForPatch(NestedVaccineArrivalReportSer
     can_edit = serializers.SerializerMethodField()
 
     class Meta(NestedVaccineArrivalReportSerializerForPost.Meta):
-        fields = NestedVaccineArrivalReportSerializerForPost.Meta.fields + [
+        fields = [
+            *NestedVaccineArrivalReportSerializerForPost.Meta.fields,
             "id",
             "can_edit",
         ]
 
     def validate(self, attrs: Any) -> Any:
         # at least one of the other fields must be present
-        if not any(key in attrs.keys() for key in NestedVaccineArrivalReportSerializerForPost.Meta.fields):
+        if not any(key in attrs for key in NestedVaccineArrivalReportSerializerForPost.Meta.fields):
             raise serializers.ValidationError("At least one of the fields must be present.")
 
         validated_data = super().validate(attrs)
@@ -318,7 +323,7 @@ class NestedVaccineArrivalReportSerializerForPatch(NestedVaccineArrivalReportSer
 
         # Check if any values are actually different
         is_different = False
-        for key in attrs.keys():
+        for key in attrs:
             if hasattr(current_obj, key) and getattr(current_obj, key) != attrs[key]:
                 is_different = True
                 break
@@ -373,7 +378,7 @@ class PatchPreAlertSerializer(serializers.Serializer):
             if pre_alert.is_valid():
                 pa = vaccine_request_form.vaccineprealert_set.get(id=item.get("id"))
                 is_different = False
-                for key in item.keys():
+                for key in item:
                     if key == "file":
                         if not item[key]:
                             continue
@@ -405,7 +410,7 @@ class PatchPreAlertSerializer(serializers.Serializer):
                         try:
                             pa.save()
                         except IntegrityError:
-                            raise serializers.ValidationError({"po_number": [DUPLICATE_PRE_ALERT_PO_NUMBER]})
+                            raise serializers.ValidationError({"po_number": [DUPLICATE_PRE_ALERT_PO_NUMBER]}) from None
                     else:
                         raise serializers.ValidationError(
                             {"detail": f"You are not allowed to edit the pre-alert with id {pa.id}"}
@@ -447,7 +452,7 @@ class PatchArrivalReportSerializer(serializers.Serializer):
             if arrival_report.is_valid():
                 ar = vaccine_request_form.vaccinearrivalreport_set.get(id=item.get("id"))
                 is_different = False
-                for key in item.keys():
+                for key in item:
                     if hasattr(ar, key) and getattr(ar, key) != item[key]:
                         is_different = True
                         setattr(ar, key, item[key])
@@ -463,7 +468,9 @@ class PatchArrivalReportSerializer(serializers.Serializer):
                         try:
                             ar.save()
                         except IntegrityError:
-                            raise serializers.ValidationError({"po_number": [DUPLICATE_ARRIVAL_REPORT_PO_NUMBER]})
+                            raise serializers.ValidationError(
+                                {"po_number": [DUPLICATE_ARRIVAL_REPORT_PO_NUMBER]}
+                            ) from None
                     else:
                         raise serializers.ValidationError(
                             {"detail": f"You are not allowed to edit the arrival report with id {ar.id}"}
@@ -519,7 +526,7 @@ class VaccineRequestFormPostSerializer(ModelWithFileSerializer):
                 rounds = parse_comma_separated_numeric_values(data["rounds"], "rounds")
                 data["rounds"] = [{"number": num} for num in rounds]
             except Exception as e:
-                raise serializers.ValidationError(f"Invalid rounds data: {e}")
+                raise serializers.ValidationError(f"Invalid rounds data: {e}") from e
         return super().to_internal_value(data)
 
     def __init__(self, *args, **kwargs):
@@ -838,7 +845,7 @@ class VRFCustomFilter(filters.BaseFilterBackend):
             return queryset
         try:
             return queryset.filter(campaign__country__groups__in=country_blocks.split(","))
-        except:
+        except Exception:
             return queryset
 
 
@@ -1005,7 +1012,7 @@ class VaccineRequestFormViewSet(ModelViewSet):
             context={"vaccine_request_form": instance, "request": request},
         )
         if serializer.is_valid():
-            rel_objs = serializer.save()
+            serializer.save()
             return Response(status=status.HTTP_200_OK, data=serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 

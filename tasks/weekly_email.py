@@ -1,4 +1,5 @@
 from logging import getLogger
+from typing import Any
 
 from django.conf import settings
 from django.core.mail import send_mail
@@ -29,10 +30,13 @@ def compute_values(campaign):
         preparedness = get_or_set_preparedness_cache_for_round(campaign, next_round)
         if preparedness and preparedness.get("indicators", {}).get("status_score"):
             prep_summary = preparedness["indicators"]["status_score"]
-            format = lambda x: f"{x * 10:.2f}%" if isinstance(x, (int, float)) else "N/A"
-            prep_national = format(prep_summary.get("national"))
-            prep_regional = format(prep_summary.get("regions"))
-            prep_district = format(prep_summary.get("districts"))
+
+            def format_func(x: Any) -> str:
+                return f"{x * 10:.2f}%" if isinstance(x, (int, float)) else "N/A"
+
+            prep_national = format_func(prep_summary.get("national"))
+            prep_regional = format_func(prep_summary.get("regions"))
+            prep_district = format_func(prep_summary.get("districts"))
         else:
             prep_national = "N/A"
             prep_regional = "N/A"
@@ -136,7 +140,7 @@ Ci-dessous un résumé des informations de la campagne {obr_name} disponibles da
 Pour des conseils sur la mise à jour : contactez l'équipe RRT Carolyne Gathenji gathenjic@who.int et Myk Mwanza mwanza@who.int
 
 Message automatisé du suivi chronologique.
-    """
+    """  # noqa: RUF001
     # Portuguese
     elif lang == "pt":
         email_text = f"""Prezado(a) coordenador(a) da GPEI – {country.name},
@@ -159,7 +163,7 @@ Segue em baixo um resumo das informações da campanha {obr_name} disponíveis n
 Para orientações sobre atualizações: entre em contato com a equipe RRT, Carolyne Gathenji gathenjic@who.int e Myk Mwanza mwanza@who.int
 
 Mensagem automatizada do rastreador de cronograma.
-    """
+    """  # noqa: RUF001
     # English
     else:
         email_text = f"""Dear GPEI coordinator – {country.name},
@@ -183,7 +187,7 @@ If there are missing data or dates; visit {url} to update
 For guidance on updating: contact RRT team Carolyne Gathenji gathenjic@who.int and Myk Mwanza mwanza@who.int
 
 Timeline tracker Automated message.
-    """
+    """  # noqa: RUF001
 
     logger.info(f"Sending to {len(emails)} recipients")
 

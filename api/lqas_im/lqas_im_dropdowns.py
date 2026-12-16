@@ -45,8 +45,8 @@ class LqasImCountryOptionsFilter(django_filters.rest_framework.FilterSet):
             date_obj = datetime.strptime(value, "%m-%Y").replace(tzinfo=timezone.utc)
             first_day = date_obj.replace(day=1)
             last_day = date_obj.replace(day=calendar.monthrange(date_obj.year, date_obj.month)[1])
-        except:
-            raise ValidationError({"month": [f"Cannot convert {value} to date object"]})
+        except Exception as e:
+            raise ValidationError({"month": [f"Cannot convert {value} to date object"]}) from e
 
         with_lqas_end_date = Q(lqas_ended_at__isnull=False, lqas_ended_at__gte=first_day, lqas_ended_at__lte=last_day)
         # When no lqas end date we use round date +10 as fallback option (same convention used in Openhexa pipeline)
@@ -102,8 +102,8 @@ class LqasImCampaignOptionsFilter(django_filters.rest_framework.FilterSet):
             date_obj = datetime.strptime(value, "%m-%Y").replace(tzinfo=timezone.utc)
             first_day = date_obj.replace(day=1)
             last_day = date_obj.replace(day=calendar.monthrange(date_obj.year, date_obj.month)[1])
-        except:
-            raise ValidationError({"month": [f"Cannot convert {value} to date object"]})
+        except Exception as e:
+            raise ValidationError({"month": [f"Cannot convert {value} to date object"]}) from e
 
         with_lqas_end_date = Q(lqas_ended_at__isnull=False, lqas_ended_at__gte=first_day, lqas_ended_at__lte=last_day)
         # When no lqas end date we use round date +10 as fallback (same convention as OpenHexa pipeline)
@@ -175,8 +175,8 @@ class LqasImRoundOptionsFilter(django_filters.rest_framework.FilterSet):
             date_obj = datetime.strptime(value, "%m-%Y").replace(tzinfo=timezone.utc)
             first_day = date_obj.replace(day=1)
             last_day = date_obj.replace(day=calendar.monthrange(date_obj.year, date_obj.month)[1])
-        except:
-            raise ValidationError({"month": [f"Cannot convert {value} to date object"]})
+        except Exception as e:
+            raise ValidationError({"month": [f"Cannot convert {value} to date object"]}) from e
 
         with_lqas_end_date = Q(lqas_ended_at__isnull=False, lqas_ended_at__gte=first_day, lqas_ended_at__lte=last_day)
         # When no lqas end date we use round date +10
@@ -222,8 +222,8 @@ class LqasImCountryBlockOptionsFilter(django_filters.rest_framework.FilterSet):
             date_obj = datetime.strptime(value, "%m-%Y").replace(tzinfo=timezone.utc)
             first_day = date_obj.replace(day=1)
             last_day = date_obj.replace(day=calendar.monthrange(date_obj.year, date_obj.month)[1])
-        except:
-            raise ValidationError({"month": [f"Cannot convert {value} to date object"]})
+        except Exception as e:
+            raise ValidationError({"month": [f"Cannot convert {value} to date object"]}) from e
 
         with_lqas_end_date = Q(lqas_ended_at__isnull=False, lqas_ended_at__gte=first_day, lqas_ended_at__lte=last_day)
         # When no lqas end date we use round date +10 as fallback option (same convention used in Openhexa pipeline)

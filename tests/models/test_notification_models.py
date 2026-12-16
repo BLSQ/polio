@@ -1,3 +1,4 @@
+import contextlib
 import datetime
 import os
 import shutil
@@ -28,10 +29,8 @@ class NotificationImportTestCase(TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        try:
+        with contextlib.suppress(FileNotFoundError):
             shutil.rmtree(TEST_MEDIA_ROOT)
-        except FileNotFoundError:
-            pass
         super().tearDownClass()
 
     @classmethod

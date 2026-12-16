@@ -30,7 +30,7 @@ class Migration(migrations.Migration):
                 (
                     "group",
                     models.OneToOneField(
-                        default=plugins.polio.models.make_group_round_scope,
+                        default=plugins.polio.models.base.make_group_round_scope,
                         on_delete=django.db.models.deletion.CASCADE,
                         related_name="roundScope",
                         to="iaso.group",
@@ -70,7 +70,7 @@ class Migration(migrations.Migration):
                 (
                     "group",
                     models.OneToOneField(
-                        default=plugins.polio.models.make_group_campaign_scope,
+                        default=plugins.polio.models.base.make_group_campaign_scope,
                         on_delete=django.db.models.deletion.CASCADE,
                         related_name="campaignScope",
                         to="iaso.group",

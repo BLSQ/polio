@@ -87,25 +87,24 @@ class LqasRoundData(models.Model):
             ),
         ]
 
-    def clean(self):
-        """Custom validation to ensure subactivity belongs to the same round"""
-        super().clean()
+    def __str__(self) -> str:
+        if self.subactivity:
+            return f"{self._meta.verbose_name} for {self.round} - {self.subactivity}"
+        return f"{self._meta.verbose_name} for {self.round}"
 
-        if self.subactivity and self.round:
-            if self.subactivity.round != self.round:
-                raise ValidationError(
-                    {"subactivity": _("SubActivity must belong to the same round as the LQAS Activity Stats.")}
-                )
-
-    def save(self, *args, **kwargs):
+    def save(self, *args, **kwargs) -> None:
         """Ensure validation runs on save"""
         self.full_clean()
         super().save(*args, **kwargs)
 
-    def __str__(self):
-        if self.subactivity:
-            return f"{self._meta.verbose_name} for {self.round} - {self.subactivity}"
-        return f"{self._meta.verbose_name} for {self.round}"
+    def clean(self) -> None:
+        """Custom validation to ensure subactivity belongs to the same round"""
+        super().clean()
+
+        if self.subactivity and self.round and self.subactivity.round != self.round:
+            raise ValidationError(
+                {"subactivity": _("SubActivity must belong to the same round as the LQAS Activity Stats.")}
+            )
 
 
 class LqasDistrictData(models.Model):
@@ -153,22 +152,21 @@ class LqasDistrictData(models.Model):
             ),
         ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         if self.subactivity:
             return f"{self._meta.verbose_name} for {self.round} - {self.subactivity} - {self.district}"
         return f"{self._meta.verbose_name} for {self.round} - {self.district}"
+
+    def save(self, *args, **kwargs) -> None:
+        """Ensure validation runs on save"""
+        self.full_clean()
+        super().save(*args, **kwargs)
 
     def clean(self):
         """Custom validation to ensure subactivity belongs to the same round"""
         super().clean()
 
-        if self.subactivity and self.round:
-            if self.subactivity.round != self.round:
-                raise ValidationError(
-                    {"subactivity": _("SubActivity must belong to the same round as the LQAS Activity Stats.")}
-                )
-
-    def save(self, *args, **kwargs):
-        """Ensure validation runs on save"""
-        self.full_clean()
-        super().save(*args, **kwargs)
+        if self.subactivity and self.round and self.subactivity.round != self.round:
+            raise ValidationError(
+                {"subactivity": _("SubActivity must belong to the same round as the LQAS Activity Stats.")}
+            )

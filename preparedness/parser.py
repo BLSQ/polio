@@ -381,7 +381,7 @@ def get_national_level_preparedness_v2(spread: CachedSpread, exclusions):
 
         print(f"Data found on worksheet: {worksheet.title}")
         kv = {}
-        for i, indicator_key, _, kind in indicators:
+        for _i, indicator_key, _, kind in indicators:
             range_name = f"national_{indicator_key}"
             rc = spread.get_range_row_col(range_name)
             value = worksheet.get_rc(*rc)

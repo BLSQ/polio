@@ -1,7 +1,6 @@
 from unittest.mock import patch
 
 from django.db import IntegrityError
-from django.test import TestCase
 
 from iaso.models import OrgUnit, OrgUnitType
 from iaso.test import TestCase

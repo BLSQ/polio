@@ -2,16 +2,21 @@ from datetime import timedelta
 from unittest import mock
 
 from django.utils import timezone
-from rest_framework.status import HTTP_200_OK
+from rest_framework.status import HTTP_200_OK, HTTP_400_BAD_REQUEST
 from rest_framework.test import APIClient
 
 from iaso import models as m
 from iaso.models import Account
+from iaso.models.json_config import Config
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION
 from iaso.test import APITestCase
 from plugins.polio.models import CampaignType
-from plugins.polio.models.base import SpreadSheetImport
-from plugins.polio.preparedness.spreadsheet_manager import *
+from plugins.polio.models.base import Campaign, SpreadSheetImport
+from plugins.polio.preparedness.parser import TEMPLATE_VERSION
+from plugins.polio.preparedness.spreadsheet_manager import (
+    PREPAREDNESS_FOLDER_CONFIG_KEY,
+    PREPAREDNESS_TEMPLATE_CONFIG_KEY,
+)
 from plugins.polio.preparedness.summary import find_snapshot_for_date
 from plugins.polio.tests.api.campaigns.setupData import CampaignFiltersTestBase
 from plugins.polio.tests.api.test import PolioTestCaseMixin
@@ -232,6 +237,23 @@ class PreparednessAPITestCase(APITestCase, PolioTestCaseMixin):
         ssi_for_campaign = SpreadSheetImport.objects.filter(spread_id=self.campaign.obr_name)
         snapshot = find_snapshot_for_date(ssi_for_campaign, self.round_1.started_at, 14, self.campaign.obr_name, 1)
         self.assertIsNone(snapshot)
+
+    @mock.patch("plugins.polio.preparedness.spreadsheet_manager.get_client")
+    def test_create_preparedness_sheet_without_folder_id(self, mock_get_client):
+        Config.objects.create(
+            slug=PREPAREDNESS_TEMPLATE_CONFIG_KEY,
+            content={TEMPLATE_VERSION: {"en": "template-en", "fr": "template-fr", "pt": "template-pt"}},
+        )
+
+        response = self.client.post(
+            f"{CAMPAIGNS_URL}{self.campaign.id}/create_preparedness_sheet/",
+            {"round_number": self.round_1.number},
+            format="json",
+        )
+
+        result = self.assertJSONResponse(response, HTTP_400_BAD_REQUEST)
+        self.assertIn(PREPAREDNESS_FOLDER_CONFIG_KEY, result)
+        mock_get_client.return_value.copy.assert_not_called()
 
 
 class CampaignPreparednessListFiltersAPITestCase(CampaignFiltersTestBase):

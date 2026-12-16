@@ -29,9 +29,9 @@ def preparedness_from_url(spreadsheet_url, force_refresh=False):
         r.update(preparedness_summary(preparedness_data))
         return r
     except InvalidFormatError as e:
-        raise serializers.ValidationError(e.args[0])
+        raise serializers.ValidationError(e.args[0]) from e
     except APIError as e:
-        raise serializers.ValidationError(e.args[0].get("message"))
+        raise serializers.ValidationError(e.args[0].get("message")) from e
 
 
 def get_current_preparedness(campaign, roundNumber):
