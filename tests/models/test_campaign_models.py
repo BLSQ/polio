@@ -4,7 +4,7 @@ from django.db import IntegrityError
 
 from iaso.models import OrgUnit, OrgUnitType
 from iaso.test import TestCase
-from plugins.polio.models import VACCINES, Campaign, CampaignType
+from plugins.polio.models import VACCINES, Campaign, CampaignScope, CampaignType
 from plugins.polio.permissions import POLIO_BUDGET_PERMISSION
 from plugins.polio.tests.api.test import PolioTestCaseMixin
 
@@ -303,7 +303,8 @@ class CampaignTestCase(TestCase, PolioTestCaseMixin):
         self.assertEqual(self.polio_campaign4.vaccines, f"{self.bopv}, {self.mopv2}")
         self.assertEqual(self.polio_campaign4.vaccines_extended, f"{self.bopv}, {self.mopv2}")
         self.assertEqual(self.polio_campaign4.vaccines_full, f"{self.bopv}, {self.mopv2}, {self.nopv2_bopv}")
-        self.assertEqual(self.polio_campaign2.single_vaccines_extended, f"{self.bopv}, {self.mopv2}, {self.nopv2}")
+        self.assertEqual(self.polio_campaign4.single_vaccines_extended, f"{self.bopv}, {self.mopv2}")
+        self.assertEqual(self.polio_campaign4.single_vaccines_full, f"{self.bopv}, {self.mopv2}, {self.nopv2}")
         # lists
         self.assertEqual(self.polio_campaign4.campaign_level_vaccines_list, [])
         self.assertEqual(self.polio_campaign4.round_level_vaccines_list, [self.bopv, self.mopv2])
@@ -395,6 +396,134 @@ class CampaignTestCase(TestCase, PolioTestCaseMixin):
         self.assertEqual(self.polio4_round_2_sub_activity1.vaccine_list, [self.mopv2])
         self.assertEqual(self.polio4_round_2_sub_activity1.single_vaccine_names, f"{self.mopv2}")
         self.assertEqual(self.polio4_round_2_sub_activity1.single_vaccine_list, [self.mopv2])
+
+    def test_level_single_vaccines_lists(self):
+        """Each level only reads its own scopes, and splits the combination."""
+        expected_lists = {
+            # campaign: (campaign level, round level, sub-activity level)
+            "Polio": ([self.mopv2], [], []),
+            "Polio2": ([], [self.bopv, self.mopv2, self.nopv2], []),
+            "Polio3": ([self.mopv2], [], [self.bopv, self.nopv2]),
+            "Polio4": ([], [self.bopv, self.mopv2], [self.bopv, self.mopv2, self.nopv2]),
+        }
+        for campaign in [self.polio_campaign, self.polio_campaign2, self.polio_campaign3, self.polio_campaign4]:
+            with self.subTest(campaign=campaign.obr_name):
+                received_lists = (
+                    campaign.campaign_level_single_vaccines_list,
+                    campaign.round_level_single_vaccines_list,
+                    campaign.sub_activity_level_single_vaccines_list,
+                )
+                self.assertEqual(expected_lists[campaign.obr_name], received_lists)
+
+
+class SingleVaccinePropertiesTestCase(TestCase, PolioTestCaseMixin):
+    """The `single_*` properties of Campaign, Round and SubActivity, with the combination and blank
+    scopes.
+
+    `nOPV2 & bOPV` is split into its single vaccines, blank scopes are skipped, and the lists are
+    sorted as strings ("bOPV" < "mOPV2" < "nOPV2").
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.account, _, cls.source_version, project = cls.create_account_datasource_version_project(
+            source_name="Data Source", account_name="Account", project_name="Project"
+        )
+        country_type = cls.create_org_unit_type(name="COUNTRY", projects=[project])
+        district_type = cls.create_org_unit_type(name="DISTRICT", projects=[project])
+
+        # Campaign scopes, a blank one included, and a sub-activity on round 1.
+        cls.campaign, cls.round_1, cls.round_2, _, _, district = cls.create_campaign(
+            obr_name="CAMPAIGN_SCOPES",
+            account=cls.account,
+            source_version=cls.source_version,
+            country_ou_type=country_type,
+            district_ou_type=district_type,
+            vaccine="nOPV2 & bOPV",
+        )
+        cls.add_campaign_scope(cls.campaign, [district], "", cls.source_version)
+        cls.sub_activity = cls.create_sub_activity(
+            rnd=cls.round_1, name="sub_activity", start_date=cls.round_1.started_at, end_date=cls.round_1.ended_at
+        )
+        for vaccine in ["mOPV2", ""]:
+            cls.add_sub_activity_scope(cls.sub_activity, [district], vaccine, cls.source_version)
+
+        # Round scopes, a blank one included.
+        cls.round_campaign, cls.rs_round_1, cls.rs_round_2, cls.rs_round_3, _, rs_district = cls.create_campaign(
+            obr_name="ROUND_SCOPES",
+            account=cls.account,
+            source_version=cls.source_version,
+            country_ou_type=country_type,
+            district_ou_type=district_type,
+            country_name="Other country",
+        )
+        cls.round_campaign.separate_scopes_per_round = True
+        cls.round_campaign.save()
+        cls.add_scope_to_round(cls.rs_round_1, [rs_district], "nOPV2 & bOPV", cls.source_version)
+        cls.add_scope_to_round(cls.rs_round_2, [rs_district], "mOPV2", cls.source_version)
+        cls.add_scope_to_round(cls.rs_round_2, [rs_district], "", cls.source_version)
+
+    def test_campaign_with_campaign_scopes(self):
+        self.assertEqual(["bOPV", "nOPV2"], self.campaign.campaign_level_single_vaccines_list)
+        self.assertEqual([], self.campaign.round_level_single_vaccines_list)
+        self.assertEqual(["mOPV2"], self.campaign.sub_activity_level_single_vaccines_list)
+        self.assertEqual(["bOPV", "nOPV2"], self.campaign.single_vaccines_extended_list)
+        self.assertEqual(["bOPV", "mOPV2", "nOPV2"], self.campaign.single_vaccines_full_list)
+        self.assertEqual("bOPV, nOPV2", self.campaign.single_vaccines_extended)
+        self.assertEqual("bOPV, mOPV2, nOPV2", self.campaign.single_vaccines_full)
+
+    def test_campaign_with_round_scopes(self):
+        self.assertEqual([], self.round_campaign.campaign_level_single_vaccines_list)
+        self.assertEqual(["bOPV", "mOPV2", "nOPV2"], self.round_campaign.round_level_single_vaccines_list)
+        self.assertEqual([], self.round_campaign.sub_activity_level_single_vaccines_list)
+        self.assertEqual(["bOPV", "mOPV2", "nOPV2"], self.round_campaign.single_vaccines_extended_list)
+        self.assertEqual(["bOPV", "mOPV2", "nOPV2"], self.round_campaign.single_vaccines_full_list)
+
+    def test_rounds_of_a_campaign_with_campaign_scopes(self):
+        self.assertEqual(["bOPV", "nOPV2"], self.round_1.single_vaccine_list)
+        self.assertEqual(["mOPV2"], self.round_1.subactivities_single_vaccine_list)
+        self.assertEqual(["bOPV", "mOPV2", "nOPV2"], self.round_1.single_vaccine_list_extended)
+        self.assertEqual("bOPV, nOPV2", self.round_1.single_vaccine_names)
+        self.assertEqual("mOPV2", self.round_1.subactivities_single_vaccine_names)
+        self.assertEqual("bOPV, mOPV2, nOPV2", self.round_1.single_vaccine_names_extended)
+
+        self.assertEqual(["bOPV", "nOPV2"], self.round_2.single_vaccine_list)
+        self.assertEqual([], self.round_2.subactivities_single_vaccine_list)
+
+    def test_rounds_of_a_campaign_with_round_scopes(self):
+        self.assertEqual(["bOPV", "nOPV2"], self.rs_round_1.single_vaccine_list)
+        self.assertEqual(["mOPV2"], self.rs_round_2.single_vaccine_list)
+        self.assertEqual([], self.rs_round_3.single_vaccine_list)
+        self.assertEqual("", self.rs_round_3.single_vaccine_names)
+
+    def test_sub_activity(self):
+        self.assertEqual(["mOPV2"], self.sub_activity.single_vaccine_list)
+        self.assertEqual("mOPV2", self.sub_activity.single_vaccine_names)
+
+    def test_blank_scopes_are_kept_in_the_raw_lists(self):
+        """Only the `single_*` lists skip blank scopes: the raw lists, and the `vaccines` strings
+        built from them, keep the blank value."""
+        self.assertEqual(["", "nOPV2 & bOPV"], self.campaign.vaccines_extended_list)
+        self.assertEqual(", nOPV2 & bOPV", self.campaign.vaccines_extended)
+        self.assertEqual(["", "mOPV2"], self.rs_round_2.vaccine_list)
+        self.assertEqual(["", "mOPV2"], self.sub_activity.vaccine_list)
+
+    def test_an_unknown_stored_value_raises(self):
+        """Stored values are parsed strictly: a value outside the choices is a data error, not a
+        vaccine to pass through."""
+        CampaignScope.objects.filter(campaign=self.campaign, vaccine="nOPV2 & bOPV").update(vaccine="mOPV2 & bOPV")
+        properties = [
+            (self.campaign, "campaign_level_single_vaccines_list"),
+            (self.campaign, "single_vaccines_extended_list"),
+            (self.campaign, "single_vaccines_full_list"),
+            (self.round_1, "single_vaccine_list"),
+            (self.round_1, "single_vaccine_list_extended"),
+        ]
+        for obj, name in properties:
+            with self.subTest(property=name), self.assertRaises(ValueError):
+                getattr(obj, name)
+        # The sub-activity scopes don't hold the unknown value.
+        self.assertEqual(["mOPV2"], self.sub_activity.single_vaccine_list)
 
 
 class CampaignSaveMethodTest(TestCase, PolioTestCaseMixin):

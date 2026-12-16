@@ -49,43 +49,15 @@ from plugins.polio.preparedness.display_utils import (
 )
 from plugins.polio.preparedness.parser import open_sheet_by_url
 from plugins.polio.preparedness.spread_cache import CachedSpread
+from plugins.polio.vaccines.utils import DOSES_PER_VIAL_CONFIG_SLUG, single_vaccine_values
+from plugins.polio.vaccines.vaccines import INDIVIDUAL_VACCINES, VACCINES
+from plugins.polio.vaccines.viruses import VIRUSES
 
 
 REGULAR = "regular"
 PREVENTIVE = "is_preventive"
 PLANNED = "is_planned"
 ON_HOLD = "on_hold"
-DOSES_PER_VIAL_CONFIG_SLUG = "vaccine_doses_per_vial"
-
-VIRUSES = [
-    ("PV1", _("PV1")),
-    ("PV2", _("PV2")),
-    ("PV3", _("PV3")),
-    ("cVDPV2", _("cVDPV2")),
-    ("WPV1", _("WPV1")),
-    ("PV1 & cVDPV2", _("PV1 & cVDPV2")),
-    ("cVDPV1 & cVDPV2", _("cVDPV1 & cVDPV2")),
-]
-
-VACCINES = [
-    ("mOPV2", _("mOPV2")),
-    ("nOPV2", _("nOPV2")),
-    ("bOPV", _("bOPV")),
-    ("nOPV2 & bOPV", _("nOPV2 & bOPV")),
-]
-
-INDIVIDUAL_VACCINES = [
-    ("mOPV2", _("mOPV2")),
-    ("nOPV2", _("nOPV2")),
-    ("bOPV", _("bOPV")),
-    ("IPV", _("IPV")),
-]
-
-DOSES_PER_VIAL = {
-    "mOPV2": 20,
-    "nOPV2": 50,
-    "bOPV": 20,
-}
 
 LANGUAGES = [
     ("FR", "Français"),
@@ -384,8 +356,7 @@ class SubActivity(models.Model):
 
     @property
     def single_vaccine_list(self):
-        vaccines = set(self.vaccine_list)
-        return sorted(list(Campaign.split_combined_vaccines(vaccines)))
+        return single_vaccine_values(self.vaccine_list)
 
     @property
     def single_vaccine_names(self):
@@ -541,8 +512,7 @@ class Round(models.Model):
 
     @property
     def single_vaccine_list(self):
-        vaccines = set(self.vaccine_list)
-        return sorted(list(Campaign.split_combined_vaccines(vaccines)))
+        return single_vaccine_values(self.vaccine_list)
 
     @property
     def vaccine_names(self):
@@ -551,7 +521,7 @@ class Round(models.Model):
 
     @property
     def single_vaccine_names(self):
-        """Vaccines used for the round, splitting type bOPV & nOPV2 into it's component vaccines.
+        """Vaccines used for the round, combinations split into their single vaccines.
         In string form for easy use in API.
         Not including sub-activities"""
         return ", ".join(sorted(list(self.single_vaccine_list)))
@@ -571,7 +541,7 @@ class Round(models.Model):
 
     @property
     def subactivities_single_vaccine_list(self):
-        return sorted(list(Campaign.split_combined_vaccines(set(self.subactivities_vaccine_list))))
+        return single_vaccine_values(self.subactivities_vaccine_list)
 
     @property
     def subactivities_vaccine_names(self):
@@ -591,7 +561,7 @@ class Round(models.Model):
 
     @property
     def single_vaccine_list_extended(self):
-        return sorted(list(Campaign.split_combined_vaccines(set(self.vaccine_list_extended))))
+        return single_vaccine_values(self.vaccine_list_extended)
 
     @property
     def vaccine_names_extended(self):
@@ -1014,13 +984,9 @@ class Campaign(SoftDeletableModel):
 
     @property
     def campaign_level_single_vaccines_list(self):
-        """Same as self.campaign_level_vaccines_list, but the vaccine type nOPV2&bOPV2 is split.
-        So a campaign with nOPV2 and nOPV2&bOPV2 in its scopes will only have 2 elements in the list.
-        Useful when dealing with actual vaccines, eg: vaccine stocks
-
-        """
-        vaccines = set(self.campaign_level_vaccines_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
+        """Same as self.campaign_level_vaccines_list, with combinations split into their single
+        vaccines. Useful when dealing with actual vaccines, eg: vaccine stocks."""
+        return single_vaccine_values(self.campaign_level_vaccines_list)
 
     @property
     def round_level_vaccines_list(self):
@@ -1044,12 +1010,9 @@ class Campaign(SoftDeletableModel):
 
     @property
     def round_level_single_vaccines_list(self):
-        """Same as self.round_level_vaccines_list, but the vaccine type nOPV2&bOPV2 is split.
-        So a campaign with nOPV2 and nOPV2&bOPV2 in its scopes will only have 2 elements in the list.
-        Useful when dealing with actual vaccines, eg: vaccine stocks
-        """
-        vaccines = set(self.round_level_vaccines_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
+        """Same as self.round_level_vaccines_list, with combinations split into their single
+        vaccines. Useful when dealing with actual vaccines, eg: vaccine stocks."""
+        return single_vaccine_values(self.round_level_vaccines_list)
 
     @property
     def sub_activity_level_vaccines_list(self):
@@ -1070,13 +1033,9 @@ class Campaign(SoftDeletableModel):
 
     @property
     def sub_activity_level_single_vaccines_list(self):
-        """Same as self.sub_activity_level_vaccines_list, but the vaccine type nOPV2&bOPV2 is split.
-        So a campaign with nOPV2 and nOPV2&bOPV2 in its scopes will only have 2 elements in the list.
-        Useful when dealing with actual vaccines, eg: vaccine stocks
-
-        """
-        vaccines = set(self.sub_activity_level_vaccines_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
+        """Same as self.sub_activity_level_vaccines_list, with combinations split into their single
+        vaccines. Useful when dealing with actual vaccines, eg: vaccine stocks."""
+        return single_vaccine_values(self.sub_activity_level_vaccines_list)
 
     @property
     def vaccines_extended_list(self):
@@ -1095,18 +1054,14 @@ class Campaign(SoftDeletableModel):
 
     @property
     def single_vaccines_extended_list(self):
-        """Same as self.vaccines_extended_list, but the vaccine type nOPV2&bOPV2 is split.
-        So a campaign with nOPV2 and nOPV2&bOPV2 in its scopes will only have 2 elements in the list.
-        Useful when dealing with actual vaccines, eg: vaccine stocks
-        """
-        vaccines = set(self.vaccines_extended_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
+        """Same as self.vaccines_extended_list, with combinations split into their single vaccines.
+        Useful when dealing with actual vaccines, eg: vaccine stocks."""
+        return single_vaccine_values(self.vaccines_extended_list)
 
     @property
     def single_vaccines_full_list(self):
-        """Same as self.single_vaccines_full_list, but includes sub_activities"""
-        vaccines = set(self.vaccines_full_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
+        """Same as self.single_vaccines_extended_list, but includes sub_activities"""
+        return single_vaccine_values(self.vaccines_full_list)
 
     # deprecated
     # equivalent to vaccines_extended
@@ -1130,14 +1085,6 @@ class Campaign(SoftDeletableModel):
     @property
     def single_vaccines_full(self):
         return ", ".join(self.single_vaccines_full_list)
-
-    @staticmethod
-    def split_combined_vaccines(vaccines):
-        if VACCINES[3][0] in vaccines:
-            vaccines.remove(VACCINES[3][0])
-            vaccines.add(VACCINES[1][0])
-            vaccines.add(VACCINES[2][0])
-        return vaccines
 
     def update_geojson_field(self):
         "Update the geojson field on the campaign DOES NOT TRIGGER the save() you have to do it manually"
