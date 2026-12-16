@@ -1,23 +1,15 @@
 from iaso.test import SwaggerTestCaseMixin
 from plugins.polio.models import (
     VACCINES,
-    Campaign,
     CampaignScope,
     RoundScope,
     SubActivity,
     SubActivityScope,
 )
-from plugins.polio.tests.api.campaigns.dropdown.common import CampaignDropdownAPIBase
+from plugins.polio.tests.api.campaigns.dropdown.common import BASE_URL, CampaignDropdownAPIBase
 
 
 class CampaignDropdownSerializersAPITestCase(SwaggerTestCaseMixin, CampaignDropdownAPIBase):
-    """What `CampaignDropdownOptionSerializer` and `RoundDropdownOptionSerializer` put in the payload.
-
-    The vaccine lists are the interesting part: they reproduce `Campaign.single_vaccines_extended_list`
-    and `Round.single_vaccine_list_extended` off prefetched scope rows, since the model properties
-    each cost a query per object.
-    """
-
     def test_payload_matches_the_swagger_schema(self):
         self.client.force_authenticate(self.user)
 
@@ -137,12 +129,79 @@ class CampaignDropdownSerializersAPITestCase(SwaggerTestCaseMixin, CampaignDropd
         expected = sorted([VACCINES[1][0], VACCINES[2][0]])
         self.assertEqual(expected, received["vaccines"])
 
-    def test_vaccines_match_the_model_properties(self):
-        """The payload against the properties it replaces, over a mix of campaign, round and
-        sub-activity scopes, a combined vaccine and a scope whose group holds no org unit."""
+    def test_fipv_scopes_are_advertised_as_ipv(self):
+        """fIPV is not a VRF type nor a stock: the pickers this payload fills would reject it."""
         self.client.force_authenticate(self.user)
+        self.campaign.scopes.all().delete()
+        fipv_scope = CampaignScope.objects.create(campaign=self.campaign, vaccine="fIPV")
+        fipv_scope.group.org_units.add(self.district)
 
-        for separate_scopes_per_round in [False, True]:
+        received = self.get_campaign_payload()
+
+        expected = ["IPV"]
+        self.assertEqual(expected, received["vaccines"])
+        self.assertEqual([expected, expected, expected], [round["vaccines"] for round in received["rounds"]])
+
+    def test_combined_fipv_scopes_are_advertised_as_their_supply_chain_vaccines(self):
+        self.client.force_authenticate(self.user)
+        self.campaign.scopes.all().delete()
+        combined_scope = CampaignScope.objects.create(campaign=self.campaign, vaccine="fIPV & nOPV2")
+        combined_scope.group.org_units.add(self.district)
+
+        received = self.get_campaign_payload()
+
+        expected = sorted(["IPV", "nOPV2"])
+        self.assertEqual(expected, received["vaccines"])
+        self.assertEqual([expected, expected, expected], [round["vaccines"] for round in received["rounds"]])
+
+    def test_ipv_is_advertised_once_when_both_ipv_and_fipv_are_scoped(self):
+        """Normalizing makes the two scopes collapse onto the single vaccine that supplies them."""
+        self.client.force_authenticate(self.user)
+        self.campaign.scopes.all().delete()
+        for vaccine in ["IPV", "fIPV & bOPV"]:
+            scope = CampaignScope.objects.create(campaign=self.campaign, vaccine=vaccine)
+            scope.group.org_units.add(self.district)
+
+        received = self.get_campaign_payload()
+
+        expected = sorted(["IPV", "bOPV"])
+        self.assertEqual(expected, received["vaccines"])
+
+    def test_an_unknown_stored_value_raises(self):
+        """Stored scope values are parsed strictly: a value that isn't a known vaccine is a data
+        error, not something to show as is."""
+        self.client.force_authenticate(self.user)
+        self.campaign.scopes.all().delete()
+        unknown_scope = CampaignScope.objects.create(campaign=self.campaign, vaccine="mOPV2 & bOPV")
+        unknown_scope.group.org_units.add(self.district)
+
+        with self.assertRaises(ValueError):
+            self.client.get(BASE_URL)
+
+    def test_vaccines_of_a_mix_of_scopes(self):
+        """Campaign, round and sub-activity scopes, a legacy combination, an fIPV combination and
+        scopes whose group holds no org unit, in both scope modes."""
+        self.client.force_authenticate(self.user)
+        expected_by_mode = {
+            # Campaign scopes: mOPV2, nOPV2 & bOPV, fIPV & nOPV2 (bOPV holds no org unit). Every
+            # round gets them, round 1 also gets its sub-activity's bOPV (already there).
+            False: {
+                "campaign": ["IPV", "bOPV", "mOPV2", "nOPV2"],
+                "rounds": {
+                    1: ["IPV", "bOPV", "mOPV2", "nOPV2"],
+                    2: ["IPV", "bOPV", "mOPV2", "nOPV2"],
+                    3: ["IPV", "bOPV", "mOPV2", "nOPV2"],
+                },
+            },
+            # Round scopes: nOPV2 on round 2, bOPV on round 3 (holds no org unit). Round 1 only
+            # has its sub-activity's bOPV, which the campaign level doesn't read.
+            True: {
+                "campaign": ["nOPV2"],
+                "rounds": {1: ["bOPV"], 2: ["nOPV2"], 3: []},
+            },
+        }
+
+        for separate_scopes_per_round, expected in expected_by_mode.items():
             with self.subTest(separate_scopes_per_round=separate_scopes_per_round):
                 self.campaign.separate_scopes_per_round = separate_scopes_per_round
                 self.campaign.save()
@@ -157,6 +216,8 @@ class CampaignDropdownSerializersAPITestCase(SwaggerTestCaseMixin, CampaignDropd
                 campaign_scope.group.org_units.add(self.district)
                 combined_scope = CampaignScope.objects.create(campaign=self.campaign, vaccine=VACCINES[3][0])
                 combined_scope.group.org_units.add(self.district)
+                fipv_scope = CampaignScope.objects.create(campaign=self.campaign, vaccine="fIPV & nOPV2")
+                fipv_scope.group.org_units.add(self.district)
                 CampaignScope.objects.create(campaign=self.campaign, vaccine=VACCINES[2][0])
 
                 round_scope = RoundScope.objects.create(round=self.round_2, vaccine=VACCINES[1][0])
@@ -168,15 +229,7 @@ class CampaignDropdownSerializersAPITestCase(SwaggerTestCaseMixin, CampaignDropd
                 sub_activity_scope.group.org_units.add(self.district)
 
                 received = self.get_campaign_payload()
-                campaign = Campaign.objects.get(pk=self.campaign.pk)
 
-                self.assertEqual(campaign.single_vaccines_extended_list, received["vaccines"])
-                self.assertTrue(received["vaccines"])
-
-                rounds_by_number = {round["number"]: round for round in received["rounds"]}
-                for round in campaign.rounds.all():
-                    with self.subTest(round=round.number):
-                        self.assertEqual(
-                            round.single_vaccine_list_extended,
-                            rounds_by_number[round.number]["vaccines"],
-                        )
+                self.assertEqual(expected["campaign"], received["vaccines"])
+                received_by_round = {round["number"]: round["vaccines"] for round in received["rounds"]}
+                self.assertEqual(expected["rounds"], received_by_round)

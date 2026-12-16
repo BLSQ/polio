@@ -1,12 +1,14 @@
+from __future__ import annotations
+
 import datetime
 import enum
 import json
 import math
-import typing
 
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import date
-from typing import Any, Optional, Union
+from typing import Any
 from uuid import uuid4
 
 import django.db.models.manager
@@ -49,43 +51,26 @@ from plugins.polio.preparedness.display_utils import (
 )
 from plugins.polio.preparedness.parser import open_sheet_by_url
 from plugins.polio.preparedness.spread_cache import CachedSpread
+from plugins.polio.vaccines.utils import (
+    DOSES_PER_VIAL_CONFIG_SLUG,
+    individual_vaccines,
+    normalize_vaccine_for_supply_chain,
+    scope_vaccines_for_individual_vaccine,
+)
+from plugins.polio.vaccines.vaccines import (
+    INDIVIDUAL_VACCINES,
+    VACCINES,
+    Vaccine,
+    find_vaccine,
+    scope_vaccines_for_all,
+)
+from plugins.polio.vaccines.viruses import VIRUSES
 
 
 REGULAR = "regular"
 PREVENTIVE = "is_preventive"
 PLANNED = "is_planned"
 ON_HOLD = "on_hold"
-DOSES_PER_VIAL_CONFIG_SLUG = "vaccine_doses_per_vial"
-
-VIRUSES = [
-    ("PV1", _("PV1")),
-    ("PV2", _("PV2")),
-    ("PV3", _("PV3")),
-    ("cVDPV2", _("cVDPV2")),
-    ("WPV1", _("WPV1")),
-    ("PV1 & cVDPV2", _("PV1 & cVDPV2")),
-    ("cVDPV1 & cVDPV2", _("cVDPV1 & cVDPV2")),
-]
-
-VACCINES = [
-    ("mOPV2", _("mOPV2")),
-    ("nOPV2", _("nOPV2")),
-    ("bOPV", _("bOPV")),
-    ("nOPV2 & bOPV", _("nOPV2 & bOPV")),
-]
-
-INDIVIDUAL_VACCINES = [
-    ("mOPV2", _("mOPV2")),
-    ("nOPV2", _("nOPV2")),
-    ("bOPV", _("bOPV")),
-    ("IPV", _("IPV")),
-]
-
-DOSES_PER_VIAL = {
-    "mOPV2": 20,
-    "nOPV2": 50,
-    "bOPV": 20,
-}
 
 LANGUAGES = [
     ("FR", "Français"),
@@ -161,6 +146,12 @@ def make_group_round_scope():
     return Group.objects.create(name="hidden roundScope")
 
 
+def single_vaccine_values(vaccines: Iterable[str | None]) -> list[str]:
+    """The single vaccines of stored scope values, sorted: ["fIPV & nOPV2", ""] -> ["fIPV", "nOPV2"].
+    fIPV stays fIPV, blank values are skipped, an unknown value raises ValueError."""
+    return sorted(vaccine.value for vaccine in individual_vaccines(vaccines))
+
+
 class RoundScope(models.Model):
     "Scope (selection of orgunit) for a round and vaccines"
 
@@ -172,7 +163,7 @@ class RoundScope(models.Model):
     )
     round = models.ForeignKey("Round", on_delete=models.CASCADE, related_name="scopes")
 
-    vaccine = models.CharField(max_length=12, choices=VACCINES, blank=True)
+    vaccine = models.CharField(max_length=30, choices=VACCINES, blank=True)
 
     class Meta:
         unique_together = [("round", "vaccine")]
@@ -196,7 +187,7 @@ class CampaignScope(models.Model):
         default=make_group_campaign_scope,
     )
     campaign = models.ForeignKey("Campaign", on_delete=models.CASCADE, related_name="scopes")
-    vaccine = models.CharField(max_length=12, choices=VACCINES, blank=True)
+    vaccine = models.CharField(max_length=30, choices=VACCINES, blank=True)
 
     class Meta:
         unique_together = [("campaign", "vaccine")]
@@ -207,7 +198,7 @@ class CampaignScope(models.Model):
 
 
 class RoundDateHistoryEntryQuerySet(models.QuerySet):
-    def filter_for_user(self, user: Union[User, AnonymousUser]):
+    def filter_for_user(self, user: User | AnonymousUser):
         from plugins.polio.models import Campaign
 
         campaigns = Campaign.objects.filter_for_user(user)  # type: ignore
@@ -310,17 +301,30 @@ class RoundQuerySet(models.QuerySet):
         data["campaigns"] = data["campaigns"].values()
         return data
 
-    def filter_by_vaccine_name(self, vaccine_name):
+    def with_scope_vaccines(self, vaccines: Iterable[Vaccine]) -> RoundQuerySet:
+        """The rounds with a scope holding one of `vaccines`, exactly: no expansion of fIPV or of
+        combinations. Campaign scopes count, or the round's own scopes when the campaign uses
+        separate scopes per round. Each round is returned once."""
+        values = [vaccine.value for vaccine in vaccines]
+        return self.filter(
+            (Q(campaign__separate_scopes_per_round=False) & Q(campaign__scopes__vaccine__in=values))
+            | (Q(campaign__separate_scopes_per_round=True) & Q(scopes__vaccine__in=values))
+        ).distinct()
+
+    def filter_by_vaccine_name(self, vaccine_name: str | None) -> RoundQuerySet:
+        """The rounds whose scopes use every stock vaccine of `vaccine_name`: "IPV" and "fIPV" match
+        every value administered from the IPV stock, "IPV & nOPV2" the values using both stocks.
+        A value that isn't exactly a stored one, or a blank one, matches nothing."""
+        vaccine = find_vaccine(vaccine_name)
+        if vaccine is None:
+            return self.none()
         return (
-            self.select_related("campaign")
+            self.select_related("campaign__country")
             .prefetch_related("scopes", "campaign__scopes")
-            .filter(
-                (Q(campaign__separate_scopes_per_round=False) & Q(campaign__scopes__vaccine=vaccine_name))
-                | (Q(campaign__separate_scopes_per_round=True) & Q(scopes__vaccine=vaccine_name))
-            )
+            .with_scope_vaccines(scope_vaccines_for_all(vaccine.stock_vaccines))
         )
 
-    def filter_for_user(self: QuerySet, user: Union[User, AnonymousUser]):
+    def filter_for_user(self: QuerySet, user: User | AnonymousUser):
         campaigns_for_user = Campaign.objects.filter_for_user(user)
         return self.filter(campaign__in=campaigns_for_user)
 
@@ -340,7 +344,7 @@ class SubActivityScope(models.Model):
     )
     subactivity = models.ForeignKey("SubActivity", on_delete=models.CASCADE, related_name="scopes")
 
-    vaccine = models.CharField(max_length=12, choices=VACCINES, blank=True)
+    vaccine = models.CharField(max_length=30, choices=VACCINES, blank=True)
 
     def __str__(self) -> str:
         return f"{self.subactivity} - {self.vaccine or 'All vaccines'}"
@@ -384,8 +388,7 @@ class SubActivity(models.Model):
 
     @property
     def single_vaccine_list(self):
-        vaccines = set(self.vaccine_list)
-        return sorted(list(Campaign.split_combined_vaccines(vaccines)))
+        return single_vaccine_values(self.vaccine_list)
 
     @property
     def single_vaccine_names(self):
@@ -541,8 +544,7 @@ class Round(models.Model):
 
     @property
     def single_vaccine_list(self):
-        vaccines = set(self.vaccine_list)
-        return sorted(list(Campaign.split_combined_vaccines(vaccines)))
+        return single_vaccine_values(self.vaccine_list)
 
     @property
     def vaccine_names(self):
@@ -551,7 +553,7 @@ class Round(models.Model):
 
     @property
     def single_vaccine_names(self):
-        """Vaccines used for the round, splitting type bOPV & nOPV2 into it's component vaccines.
+        """Vaccines used for the round, combinations split into their single vaccines.
         In string form for easy use in API.
         Not including sub-activities"""
         return ", ".join(sorted(list(self.single_vaccine_list)))
@@ -571,7 +573,7 @@ class Round(models.Model):
 
     @property
     def subactivities_single_vaccine_list(self):
-        return sorted(list(Campaign.split_combined_vaccines(set(self.subactivities_vaccine_list))))
+        return single_vaccine_values(self.subactivities_vaccine_list)
 
     @property
     def subactivities_vaccine_names(self):
@@ -591,7 +593,7 @@ class Round(models.Model):
 
     @property
     def single_vaccine_list_extended(self):
-        return sorted(list(Campaign.split_combined_vaccines(set(self.vaccine_list_extended))))
+        return single_vaccine_values(self.vaccine_list_extended)
 
     @property
     def vaccine_names_extended(self):
@@ -630,7 +632,7 @@ class CampaignType(models.Model):
 
 
 class CampaignQuerySet(models.QuerySet):
-    def filter_for_user(self, user: Union[User, AnonymousUser]):
+    def filter_for_user(self, user: User | AnonymousUser):
         qs = self
         if user.is_authenticated:
             # Authenticated users only get campaigns linked to their account
@@ -658,8 +660,8 @@ class Campaign(SoftDeletableModel):
     objects = models.Manager.from_queryset(CampaignQuerySet)()
     polio_objects = PolioCampaignManager.from_queryset(CampaignQuerySet)()
 
-    scopes: "django.db.models.manager.RelatedManager[CampaignScope]"
-    rounds: "django.db.models.manager.RelatedManager[Round]"
+    scopes: django.db.models.manager.RelatedManager[CampaignScope]
+    rounds: django.db.models.manager.RelatedManager[Round]
     id = models.UUIDField(default=uuid4, primary_key=True, editable=False)
     account = models.ForeignKey("iaso.account", on_delete=models.CASCADE, related_name="campaigns")
     epid = models.CharField(default=None, max_length=255, null=True, blank=True)
@@ -1014,13 +1016,8 @@ class Campaign(SoftDeletableModel):
 
     @property
     def campaign_level_single_vaccines_list(self):
-        """Same as self.campaign_level_vaccines_list, but the vaccine type nOPV2&bOPV2 is split.
-        So a campaign with nOPV2 and nOPV2&bOPV2 in its scopes will only have 2 elements in the list.
-        Useful when dealing with actual vaccines, eg: vaccine stocks
-
-        """
-        vaccines = set(self.campaign_level_vaccines_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
+        """Same as self.campaign_level_vaccines_list, with combinations split into their single vaccines."""
+        return single_vaccine_values(self.campaign_level_vaccines_list)
 
     @property
     def round_level_vaccines_list(self):
@@ -1044,12 +1041,8 @@ class Campaign(SoftDeletableModel):
 
     @property
     def round_level_single_vaccines_list(self):
-        """Same as self.round_level_vaccines_list, but the vaccine type nOPV2&bOPV2 is split.
-        So a campaign with nOPV2 and nOPV2&bOPV2 in its scopes will only have 2 elements in the list.
-        Useful when dealing with actual vaccines, eg: vaccine stocks
-        """
-        vaccines = set(self.round_level_vaccines_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
+        """Same as self.round_level_vaccines_list, with combinations split into their single vaccines."""
+        return single_vaccine_values(self.round_level_vaccines_list)
 
     @property
     def sub_activity_level_vaccines_list(self):
@@ -1070,13 +1063,8 @@ class Campaign(SoftDeletableModel):
 
     @property
     def sub_activity_level_single_vaccines_list(self):
-        """Same as self.sub_activity_level_vaccines_list, but the vaccine type nOPV2&bOPV2 is split.
-        So a campaign with nOPV2 and nOPV2&bOPV2 in its scopes will only have 2 elements in the list.
-        Useful when dealing with actual vaccines, eg: vaccine stocks
-
-        """
-        vaccines = set(self.sub_activity_level_vaccines_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
+        """Same as self.sub_activity_level_vaccines_list, with combinations split into their single vaccines."""
+        return single_vaccine_values(self.sub_activity_level_vaccines_list)
 
     @property
     def vaccines_extended_list(self):
@@ -1095,18 +1083,13 @@ class Campaign(SoftDeletableModel):
 
     @property
     def single_vaccines_extended_list(self):
-        """Same as self.vaccines_extended_list, but the vaccine type nOPV2&bOPV2 is split.
-        So a campaign with nOPV2 and nOPV2&bOPV2 in its scopes will only have 2 elements in the list.
-        Useful when dealing with actual vaccines, eg: vaccine stocks
-        """
-        vaccines = set(self.vaccines_extended_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
+        """Same as self.vaccines_extended_list, with combinations split into their single vaccines."""
+        return single_vaccine_values(self.vaccines_extended_list)
 
     @property
     def single_vaccines_full_list(self):
-        """Same as self.single_vaccines_full_list, but includes sub_activities"""
-        vaccines = set(self.vaccines_full_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
+        """Same as self.vaccines_full_list, with combinations split into their single vaccines."""
+        return single_vaccine_values(self.vaccines_full_list)
 
     # deprecated
     # equivalent to vaccines_extended
@@ -1130,14 +1113,6 @@ class Campaign(SoftDeletableModel):
     @property
     def single_vaccines_full(self):
         return ", ".join(self.single_vaccines_full_list)
-
-    @staticmethod
-    def split_combined_vaccines(vaccines):
-        if VACCINES[3][0] in vaccines:
-            vaccines.remove(VACCINES[3][0])
-            vaccines.add(VACCINES[1][0])
-            vaccines.add(VACCINES[2][0])
-        return vaccines
 
     def update_geojson_field(self):
         "Update the geojson field on the campaign DOES NOT TRIGGER the save() you have to do it manually"
@@ -1541,9 +1516,7 @@ class VaccineArrivalReport(models.Model):
 
 
 class VaccineStockQuerySet(models.QuerySet):
-    def filter_for_user_and_app_id(
-        self, user: typing.Union[User, AnonymousUser, None], app_id: typing.Optional[str] = None
-    ):
+    def filter_for_user_and_app_id(self, user: User | AnonymousUser | None, app_id: str | None = None):
         queryset = self
         if user and user.is_anonymous and app_id is None:
             return self.none()
@@ -1573,7 +1546,7 @@ class VaccineStock(models.Model):
         related_name="vaccine_stocks",
         help_text="Unique (Country, Vaccine) pair",
     )
-    vaccine = models.CharField(max_length=12, choices=VACCINES)
+    vaccine = models.CharField(max_length=30, choices=INDIVIDUAL_VACCINES)
 
     objects = models.Manager.from_queryset(VaccineStockQuerySet)()
 
@@ -1598,7 +1571,7 @@ class VaccineStock(models.Model):
 
 
 class VaccineStockHistoryQuerySet(models.QuerySet):
-    def filter_for_user(self, user: Optional[Union[User, AnonymousUser]]):
+    def filter_for_user(self, user: User | AnonymousUser | None):
         if not user or not user.is_authenticated:
             raise UserNotAuthError("User not Authenticated")
 
@@ -2112,7 +2085,7 @@ class NotificationXlsxImporter:
 
         return countries_cache, regions_cache, districts_cache
 
-    def find_org_unit_in_caches(self, country_name: str, region_name: str, district_name: str) -> Union[None, OrgUnit]:
+    def find_org_unit_in_caches(self, country_name: str, region_name: str, district_name: str) -> None | OrgUnit:
         from plugins.polio.api.common import find_orgunit_in_cache
 
         if not self.countries_cache:
@@ -2133,7 +2106,7 @@ class NotificationXlsxImporter:
     def clean_str(self, data: Any) -> str:
         return str(data).strip()
 
-    def clean_date(self, data: Any) -> Union[None, datetime.date]:
+    def clean_date(self, data: Any) -> None | datetime.date:
         try:
             return data.date()
         except AttributeError:
@@ -2359,14 +2332,17 @@ class VaccineStockCalculator:
             campaign__deleted_at__isnull=True,
         )
         if self.end_date:
+            # A combined scope ("IPV & nOPV2") counts for each of its vaccines,
+            # and an fIPV scope counts for IPV, since fIPV draws on IPV stock.
+            eligible_scope_vaccines = scope_vaccines_for_individual_vaccine(self.vaccine_stock.vaccine)
             eligible_rounds = (
                 Round.objects.filter(campaign=OuterRef("campaign"))
                 .filter(
                     (
                         Q(campaign__separate_scopes_per_round=False)
-                        & Q(campaign__scopes__vaccine=self.vaccine_stock.vaccine)
+                        & Q(campaign__scopes__vaccine__in=eligible_scope_vaccines)
                     )
-                    | (Q(campaign__separate_scopes_per_round=True) & Q(scopes__vaccine=self.vaccine_stock.vaccine))
+                    | (Q(campaign__separate_scopes_per_round=True) & Q(scopes__vaccine__in=eligible_scope_vaccines))
                 )
                 .filter(ended_at__lte=self.end_date)
                 .filter(id__in=OuterRef("rounds"))
@@ -2783,7 +2759,9 @@ class VaccineStockCalculator:
         if not presentation_config:
             return None
 
-        options = presentation_config.content[self.vaccine_stock.vaccine]
+        # .get(): an environment whose Config lacks the key must not 500. The
+        # lookup is normalized so fIPV is read as IPV — the Config has no fIPV key.
+        options = presentation_config.content.get(normalize_vaccine_for_supply_chain(self.vaccine_stock.vaccine))
         if not options:
             return None
         results = {}

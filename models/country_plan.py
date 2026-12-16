@@ -13,7 +13,7 @@ from iaso.utils.models.soft_deletable import (
     OnlyDeletedSoftDeletableManager,
     SoftDeletableModel,
 )
-from plugins.polio.models.base import VACCINES
+from plugins.polio.vaccines.vaccines import VACCINES
 
 
 class CountryPlanQuerySet(QuerySet):
@@ -50,7 +50,7 @@ class CountryPlan(SoftDeletableModel):
         on_delete=models.PROTECT,
         related_name="country_plans",
     )
-    vaccine = models.CharField(max_length=20, choices=VACCINES)
+    vaccine = models.CharField(max_length=30, choices=VACCINES)
     account = models.ForeignKey(Account, on_delete=models.CASCADE, related_name="country_plans", null=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
