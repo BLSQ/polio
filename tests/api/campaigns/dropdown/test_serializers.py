@@ -141,8 +141,8 @@ class CampaignDropdownSerializersAPITestCase(SwaggerTestCaseMixin, CampaignDropd
         """Stored scope values are parsed strictly: a value that isn't a known vaccine is a data
         error, not something to advertise as is."""
         self.campaign.scopes.all().delete()
-        CampaignScope.objects.create(campaign=self.campaign, vaccine="mOPV2 & bOPV")
-
+        unknown_scope = CampaignScope.objects.create(campaign=self.campaign, vaccine="mOPV2 & bOPV")
+        unknown_scope.group.org_units.add(self.district)
         serializer = CampaignDropdownOptionSerializer(self.campaign)
 
         with self.assertRaises(ValueError) as error:
