@@ -520,13 +520,6 @@ class Round(models.Model):
         return ", ".join(sorted(list(self.vaccine_list)))
 
     @property
-    def single_vaccine_names(self):
-        """Vaccines used for the round, combinations split into their single vaccines.
-        In string form for easy use in API.
-        Not including sub-activities"""
-        return ", ".join(sorted(list(self.single_vaccine_list)))
-
-    @property
     def subactivities_vaccine_list(self):
         vaccines = set()
 
@@ -540,18 +533,6 @@ class Round(models.Model):
         return sorted(list(vaccines))
 
     @property
-    def subactivities_single_vaccine_list(self):
-        return single_vaccine_values(self.subactivities_vaccine_list)
-
-    @property
-    def subactivities_vaccine_names(self):
-        return ", ".join(self.subactivities_vaccine_list)
-
-    @property
-    def subactivities_single_vaccine_names(self):
-        return ", ".join(self.subactivities_single_vaccine_list)
-
-    @property
     def vaccine_list_extended(self):
         """list of vaccines including from sub-activities"""
         vaccines = set()
@@ -560,16 +541,8 @@ class Round(models.Model):
         return sorted(list(vaccines))
 
     @property
-    def single_vaccine_list_extended(self):
-        return single_vaccine_values(self.vaccine_list_extended)
-
-    @property
     def vaccine_names_extended(self):
         return ", ".join(self.vaccine_list_extended)
-
-    @property
-    def single_vaccine_names_extended(self):
-        return ", ".join(self.single_vaccine_list_extended)
 
     @property
     def districts_count_calculated(self):
@@ -983,12 +956,6 @@ class Campaign(SoftDeletableModel):
         return sorted(list(vaccines))
 
     @property
-    def campaign_level_single_vaccines_list(self):
-        """Same as self.campaign_level_vaccines_list, with combinations split into their single
-        vaccines. Useful when dealing with actual vaccines, eg: vaccine stocks."""
-        return single_vaccine_values(self.campaign_level_vaccines_list)
-
-    @property
     def round_level_vaccines_list(self):
         """vaccines from round level scopes, excluding subactivities
         Combined type nOPV2&bOPV2 is treated as separate from its components nOPV2 and bOPV2
@@ -1009,47 +976,10 @@ class Campaign(SoftDeletableModel):
         return sorted(list(vaccines))
 
     @property
-    def round_level_single_vaccines_list(self):
-        """Same as self.round_level_vaccines_list, with combinations split into their single
-        vaccines. Useful when dealing with actual vaccines, eg: vaccine stocks."""
-        return single_vaccine_values(self.round_level_vaccines_list)
-
-    @property
-    def sub_activity_level_vaccines_list(self):
-        """List of vaccines from sub-activities scopes (excluding parent round scopes)
-        Combined type nOPV2&bOPV2 is treated as separate from its components nOPV2 and bOPV2
-        """
-        vaccines = set()
-        rnds = self.rounds.all().values("id")
-
-        subactivity_vaccines = SubActivityScope.objects.filter(
-            subactivity__round__id__in=Subquery(rnds),
-            group__org_units__isnull=False,
-            vaccine__isnull=False,
-        ).values_list("vaccine", flat=True)
-
-        vaccines.update(subactivity_vaccines)
-        return sorted(list(vaccines))
-
-    @property
-    def sub_activity_level_single_vaccines_list(self):
-        """Same as self.sub_activity_level_vaccines_list, with combinations split into their single
-        vaccines. Useful when dealing with actual vaccines, eg: vaccine stocks."""
-        return single_vaccine_values(self.sub_activity_level_vaccines_list)
-
-    @property
     def vaccines_extended_list(self):
         vaccines = set()
         vaccines.update(self.campaign_level_vaccines_list)
         vaccines.update(self.round_level_vaccines_list)
-        return sorted(list(vaccines))
-
-    @property
-    def vaccines_full_list(self):
-        vaccines = set()
-        vaccines.update(self.campaign_level_vaccines_list)
-        vaccines.update(self.round_level_vaccines_list)
-        vaccines.update(self.sub_activity_level_vaccines_list)
         return sorted(list(vaccines))
 
     @property
@@ -1059,32 +989,12 @@ class Campaign(SoftDeletableModel):
         return single_vaccine_values(self.vaccines_extended_list)
 
     @property
-    def single_vaccines_full_list(self):
-        """Same as self.single_vaccines_extended_list, but includes sub_activities"""
-        return single_vaccine_values(self.vaccines_full_list)
-
-    # deprecated
-    # equivalent to vaccines_extended
-    # currently used in preparedness
-    @property
-    def vaccines(self):
-        return ", ".join(self.vaccines_extended_list)
-
-    @property
     def vaccines_extended(self):
         return ", ".join(self.vaccines_extended_list)
 
     @property
-    def vaccines_full(self):
-        return ", ".join(self.vaccines_full_list)
-
-    @property
     def single_vaccines_extended(self):
         return ", ".join(self.single_vaccines_extended_list)
-
-    @property
-    def single_vaccines_full(self):
-        return ", ".join(self.single_vaccines_full_list)
 
     def update_geojson_field(self):
         "Update the geojson field on the campaign DOES NOT TRIGGER the save() you have to do it manually"
