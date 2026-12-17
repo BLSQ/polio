@@ -253,128 +253,83 @@ class CampaignTestCase(TestCase, PolioTestCaseMixin):
 
     def test_vaccine_properties_with_separate_scopes_per_round(self):
         # strings
-        self.assertEqual(self.polio_campaign2.vaccines, f"{self.mopv2}, {self.nopv2_bopv}")
         self.assertEqual(self.polio_campaign2.vaccines_extended, f"{self.mopv2}, {self.nopv2_bopv}")
-        self.assertEqual(self.polio_campaign2.vaccines_full, f"{self.mopv2}, {self.nopv2_bopv}")
         self.assertEqual(self.polio_campaign2.single_vaccines_extended, f"{self.bopv}, {self.mopv2}, {self.nopv2}")
         # lists
         self.assertEqual(self.polio_campaign2.campaign_level_vaccines_list, [])
         self.assertEqual(self.polio_campaign2.round_level_vaccines_list, [self.mopv2, self.nopv2_bopv])
-        self.assertEqual(self.polio_campaign2.sub_activity_level_vaccines_list, [])
         self.assertEqual(self.polio_campaign2.vaccines_extended_list, [self.mopv2, self.nopv2_bopv])
-        self.assertEqual(self.polio_campaign2.vaccines_full_list, [self.mopv2, self.nopv2_bopv])
         self.assertEqual(self.polio_campaign2.single_vaccines_extended_list, [self.bopv, self.mopv2, self.nopv2])
-        self.assertEqual(self.polio_campaign2.single_vaccines_full_list, [self.bopv, self.mopv2, self.nopv2])
 
     def test_vaccine_properties_campaign_scope(self):
         # strings
-        self.assertEqual(self.polio_campaign.vaccines, f"{self.mopv2}")
         self.assertEqual(self.polio_campaign.vaccines_extended, f"{self.mopv2}")
-        self.assertEqual(self.polio_campaign.vaccines_full, f"{self.mopv2}")
         self.assertEqual(self.polio_campaign.single_vaccines_extended, f"{self.mopv2}")
-        self.assertEqual(self.polio_campaign.single_vaccines_full, f"{self.mopv2}")
         # lists
         self.assertEqual(self.polio_campaign.campaign_level_vaccines_list, [self.mopv2])
         self.assertEqual(self.polio_campaign.round_level_vaccines_list, [])
-        self.assertEqual(self.polio_campaign.sub_activity_level_vaccines_list, [])
         self.assertEqual(self.polio_campaign.vaccines_extended_list, [self.mopv2])
         self.assertEqual(self.polio_campaign.single_vaccines_extended_list, [self.mopv2])
-        self.assertEqual(self.polio_campaign.vaccines_full_list, [self.mopv2])
-        self.assertEqual(self.polio_campaign.single_vaccines_full_list, [self.mopv2])
 
     def test_vaccine_properties_campaign_scope_with_sub_activities(self):
+        """The campaign-level properties ignore the sub-activity scopes: `polio_campaign3` holds
+        bOPV and nOPV2 & bOPV sub-activity scopes, and only its mOPV2 campaign scope shows up."""
         # strings
-        self.assertEqual(self.polio_campaign3.vaccines, f"{self.mopv2}")
         self.assertEqual(self.polio_campaign3.vaccines_extended, f"{self.mopv2}")
-        self.assertEqual(self.polio_campaign3.vaccines_full, f"{self.bopv}, {self.mopv2}, {self.nopv2_bopv}")
         self.assertEqual(self.polio_campaign3.single_vaccines_extended, f"{self.mopv2}")
-        self.assertEqual(self.polio_campaign3.single_vaccines_full, f"{self.bopv}, {self.mopv2}, {self.nopv2}")
         # lists
         self.assertEqual(self.polio_campaign3.campaign_level_vaccines_list, [self.mopv2])
         self.assertEqual(self.polio_campaign3.round_level_vaccines_list, [])
-        self.assertEqual(self.polio_campaign3.sub_activity_level_vaccines_list, [self.bopv, self.nopv2_bopv])
         self.assertEqual(self.polio_campaign3.vaccines_extended_list, [self.mopv2])
         self.assertEqual(self.polio_campaign3.single_vaccines_extended_list, [self.mopv2])
-        self.assertEqual(self.polio_campaign3.vaccines_full_list, [self.bopv, self.mopv2, self.nopv2_bopv])
-        self.assertEqual(self.polio_campaign3.single_vaccines_full_list, [self.bopv, self.mopv2, self.nopv2])
 
     def test_vaccine_properties_with_separate_scopes_per_round_with_subactivities(self):
         # strings
-        self.assertEqual(self.polio_campaign4.vaccines, f"{self.bopv}, {self.mopv2}")
         self.assertEqual(self.polio_campaign4.vaccines_extended, f"{self.bopv}, {self.mopv2}")
-        self.assertEqual(self.polio_campaign4.vaccines_full, f"{self.bopv}, {self.mopv2}, {self.nopv2_bopv}")
         self.assertEqual(self.polio_campaign4.single_vaccines_extended, f"{self.bopv}, {self.mopv2}")
-        self.assertEqual(self.polio_campaign4.single_vaccines_full, f"{self.bopv}, {self.mopv2}, {self.nopv2}")
         # lists
         self.assertEqual(self.polio_campaign4.campaign_level_vaccines_list, [])
         self.assertEqual(self.polio_campaign4.round_level_vaccines_list, [self.bopv, self.mopv2])
-        self.assertEqual(self.polio_campaign4.sub_activity_level_vaccines_list, [self.mopv2, self.nopv2_bopv])
         self.assertEqual(self.polio_campaign4.vaccines_extended_list, [self.bopv, self.mopv2])
-        self.assertEqual(self.polio_campaign4.vaccines_full_list, [self.bopv, self.mopv2, self.nopv2_bopv])
         self.assertEqual(self.polio_campaign4.single_vaccines_extended_list, [self.bopv, self.mopv2])
-        self.assertEqual(self.polio_campaign4.single_vaccines_full_list, [self.bopv, self.mopv2, self.nopv2])
 
     def test_round_vaccine_properties_no_subactivities(self):
         # strings
         self.assertEqual(self.polio2_round_1.vaccine_names, f"{self.mopv2}")
-        self.assertEqual(self.polio2_round_1.single_vaccine_names, f"{self.mopv2}")
         self.assertEqual(self.polio2_round_1.vaccine_names_extended, f"{self.mopv2}")
-        self.assertEqual(self.polio2_round_1.single_vaccine_names_extended, f"{self.mopv2}")
-        self.assertEqual(self.polio2_round_1.subactivities_vaccine_names, "")
-        self.assertEqual(self.polio2_round_1.subactivities_single_vaccine_names, "")
 
         self.assertEqual(self.polio2_round_2.vaccine_names, f"{self.nopv2_bopv}")
-        self.assertEqual(self.polio2_round_2.single_vaccine_names, f"{self.bopv}, {self.nopv2}")
         self.assertEqual(self.polio2_round_2.vaccine_names_extended, f"{self.nopv2_bopv}")
-        self.assertEqual(self.polio2_round_2.single_vaccine_names_extended, f"{self.bopv}, {self.nopv2}")
-        self.assertEqual(self.polio2_round_2.subactivities_vaccine_names, "")
-        self.assertEqual(self.polio2_round_2.subactivities_single_vaccine_names, "")
 
         # lists
         self.assertEqual(self.polio2_round_1.vaccine_list, [self.mopv2])
         self.assertEqual(self.polio2_round_1.single_vaccine_list, [self.mopv2])
         self.assertEqual(self.polio2_round_1.vaccine_list_extended, [self.mopv2])
-        self.assertEqual(self.polio2_round_1.single_vaccine_list_extended, [self.mopv2])
         self.assertEqual(self.polio2_round_1.subactivities_vaccine_list, [])
-        self.assertEqual(self.polio2_round_1.subactivities_single_vaccine_list, [])
 
         self.assertEqual(self.polio2_round_2.vaccine_list, [self.nopv2_bopv])
         self.assertEqual(self.polio2_round_2.single_vaccine_list, [self.bopv, self.nopv2])
         self.assertEqual(self.polio2_round_2.vaccine_list_extended, [self.nopv2_bopv])
-        self.assertEqual(self.polio2_round_2.single_vaccine_list_extended, [self.bopv, self.nopv2])
         self.assertEqual(self.polio2_round_2.subactivities_vaccine_list, [])
-        self.assertEqual(self.polio2_round_2.subactivities_single_vaccine_list, [])
 
     def test_round_vaccine_properties_with_subactivities(self):
         # strings
         self.assertEqual(self.polio4_round_1.vaccine_names, f"{self.mopv2}")
-        self.assertEqual(self.polio4_round_1.single_vaccine_names, f"{self.mopv2}")
         self.assertEqual(self.polio4_round_1.vaccine_names_extended, f"{self.mopv2}, {self.nopv2_bopv}")
-        self.assertEqual(self.polio4_round_1.single_vaccine_names_extended, f"{self.bopv}, {self.mopv2}, {self.nopv2}")
-        self.assertEqual(self.polio4_round_1.subactivities_vaccine_names, f"{self.nopv2_bopv}")
-        self.assertEqual(self.polio4_round_1.subactivities_single_vaccine_names, f"{self.bopv}, {self.nopv2}")
 
         self.assertEqual(self.polio4_round_2.vaccine_names, f"{self.bopv}")
-        self.assertEqual(self.polio4_round_2.single_vaccine_names, f"{self.bopv}")
         self.assertEqual(self.polio4_round_2.vaccine_names_extended, f"{self.bopv}, {self.mopv2}")
-        self.assertEqual(self.polio4_round_2.single_vaccine_names_extended, f"{self.bopv}, {self.mopv2}")
-        self.assertEqual(self.polio4_round_2.subactivities_vaccine_names, f"{self.mopv2}")
-        self.assertEqual(self.polio4_round_2.subactivities_single_vaccine_names, f"{self.mopv2}")
 
         # lists
         self.assertEqual(self.polio4_round_1.vaccine_list, [self.mopv2])
         self.assertEqual(self.polio4_round_1.single_vaccine_list, [self.mopv2])
         self.assertEqual(self.polio4_round_1.vaccine_list_extended, [self.mopv2, self.nopv2_bopv])
-        self.assertEqual(self.polio4_round_1.single_vaccine_list_extended, [self.bopv, self.mopv2, self.nopv2])
         self.assertEqual(self.polio4_round_1.subactivities_vaccine_list, [self.nopv2_bopv])
-        self.assertEqual(self.polio4_round_1.subactivities_single_vaccine_list, [self.bopv, self.nopv2])
 
         self.assertEqual(self.polio4_round_2.vaccine_list, [self.bopv])
         self.assertEqual(self.polio4_round_2.single_vaccine_list, [self.bopv])
         self.assertEqual(self.polio4_round_2.vaccine_list_extended, [self.bopv, self.mopv2])
-        self.assertEqual(self.polio4_round_2.single_vaccine_list_extended, [self.bopv, self.mopv2])
         self.assertEqual(self.polio4_round_2.subactivities_vaccine_list, [self.mopv2])
-        self.assertEqual(self.polio4_round_2.subactivities_single_vaccine_list, [self.mopv2])
 
     def test_subactivities_properties(self):
         self.assertEqual(self.polio3_round_1_sub_activity1.vaccine_names, f"{self.nopv2_bopv}")
@@ -397,22 +352,18 @@ class CampaignTestCase(TestCase, PolioTestCaseMixin):
         self.assertEqual(self.polio4_round_2_sub_activity1.single_vaccine_names, f"{self.mopv2}")
         self.assertEqual(self.polio4_round_2_sub_activity1.single_vaccine_list, [self.mopv2])
 
-    def test_level_single_vaccines_lists(self):
-        """Each level only reads its own scopes, and splits the combination."""
+    def test_level_vaccines_lists(self):
+        """Each level only reads its own scopes, and the combination stays one value."""
         expected_lists = {
-            # campaign: (campaign level, round level, sub-activity level)
-            "Polio": ([self.mopv2], [], []),
-            "Polio2": ([], [self.bopv, self.mopv2, self.nopv2], []),
-            "Polio3": ([self.mopv2], [], [self.bopv, self.nopv2]),
-            "Polio4": ([], [self.bopv, self.mopv2], [self.bopv, self.mopv2, self.nopv2]),
+            # campaign: (campaign level, round level)
+            "Polio": ([self.mopv2], []),
+            "Polio2": ([], [self.mopv2, self.nopv2_bopv]),
+            "Polio3": ([self.mopv2], []),
+            "Polio4": ([], [self.bopv, self.mopv2]),
         }
         for campaign in [self.polio_campaign, self.polio_campaign2, self.polio_campaign3, self.polio_campaign4]:
             with self.subTest(campaign=campaign.obr_name):
-                received_lists = (
-                    campaign.campaign_level_single_vaccines_list,
-                    campaign.round_level_single_vaccines_list,
-                    campaign.sub_activity_level_single_vaccines_list,
-                )
+                received_lists = (campaign.campaign_level_vaccines_list, campaign.round_level_vaccines_list)
                 self.assertEqual(expected_lists[campaign.obr_name], received_lists)
 
 
@@ -464,37 +415,21 @@ class SingleVaccinePropertiesTestCase(TestCase, PolioTestCaseMixin):
         cls.add_scope_to_round(cls.rs_round_2, [rs_district], "", cls.source_version)
 
     def test_campaign_with_campaign_scopes(self):
-        self.assertEqual(["bOPV", "nOPV2"], self.campaign.campaign_level_single_vaccines_list)
-        self.assertEqual([], self.campaign.round_level_single_vaccines_list)
-        self.assertEqual(["mOPV2"], self.campaign.sub_activity_level_single_vaccines_list)
         self.assertEqual(["bOPV", "nOPV2"], self.campaign.single_vaccines_extended_list)
-        self.assertEqual(["bOPV", "mOPV2", "nOPV2"], self.campaign.single_vaccines_full_list)
         self.assertEqual("bOPV, nOPV2", self.campaign.single_vaccines_extended)
-        self.assertEqual("bOPV, mOPV2, nOPV2", self.campaign.single_vaccines_full)
 
     def test_campaign_with_round_scopes(self):
-        self.assertEqual([], self.round_campaign.campaign_level_single_vaccines_list)
-        self.assertEqual(["bOPV", "mOPV2", "nOPV2"], self.round_campaign.round_level_single_vaccines_list)
-        self.assertEqual([], self.round_campaign.sub_activity_level_single_vaccines_list)
         self.assertEqual(["bOPV", "mOPV2", "nOPV2"], self.round_campaign.single_vaccines_extended_list)
-        self.assertEqual(["bOPV", "mOPV2", "nOPV2"], self.round_campaign.single_vaccines_full_list)
+        self.assertEqual("bOPV, mOPV2, nOPV2", self.round_campaign.single_vaccines_extended)
 
     def test_rounds_of_a_campaign_with_campaign_scopes(self):
         self.assertEqual(["bOPV", "nOPV2"], self.round_1.single_vaccine_list)
-        self.assertEqual(["mOPV2"], self.round_1.subactivities_single_vaccine_list)
-        self.assertEqual(["bOPV", "mOPV2", "nOPV2"], self.round_1.single_vaccine_list_extended)
-        self.assertEqual("bOPV, nOPV2", self.round_1.single_vaccine_names)
-        self.assertEqual("mOPV2", self.round_1.subactivities_single_vaccine_names)
-        self.assertEqual("bOPV, mOPV2, nOPV2", self.round_1.single_vaccine_names_extended)
-
         self.assertEqual(["bOPV", "nOPV2"], self.round_2.single_vaccine_list)
-        self.assertEqual([], self.round_2.subactivities_single_vaccine_list)
 
     def test_rounds_of_a_campaign_with_round_scopes(self):
         self.assertEqual(["bOPV", "nOPV2"], self.rs_round_1.single_vaccine_list)
         self.assertEqual(["mOPV2"], self.rs_round_2.single_vaccine_list)
         self.assertEqual([], self.rs_round_3.single_vaccine_list)
-        self.assertEqual("", self.rs_round_3.single_vaccine_names)
 
     def test_sub_activity(self):
         self.assertEqual(["mOPV2"], self.sub_activity.single_vaccine_list)
@@ -513,11 +448,8 @@ class SingleVaccinePropertiesTestCase(TestCase, PolioTestCaseMixin):
         vaccine to pass through."""
         CampaignScope.objects.filter(campaign=self.campaign, vaccine="nOPV2 & bOPV").update(vaccine="mOPV2 & bOPV")
         properties = [
-            (self.campaign, "campaign_level_single_vaccines_list"),
             (self.campaign, "single_vaccines_extended_list"),
-            (self.campaign, "single_vaccines_full_list"),
             (self.round_1, "single_vaccine_list"),
-            (self.round_1, "single_vaccine_list_extended"),
         ]
         for obj, name in properties:
             with self.subTest(property=name), self.assertRaises(ValueError):

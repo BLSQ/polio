@@ -11,12 +11,7 @@ from plugins.polio.vaccines.vaccines import VACCINES
 
 
 class CampaignDropdownSerializersAPITestCase(SwaggerTestCaseMixin, CampaignDropdownAPIBase):
-    """What `CampaignDropdownOptionSerializer` and `RoundDropdownOptionSerializer` put in the payload.
-
-    The vaccine lists are the interesting part: they reproduce `Campaign.single_vaccines_extended_list`
-    and `Round.single_vaccine_list_extended` off prefetched scope rows, since the model properties
-    each cost a query per object.
-    """
+    """What `CampaignDropdownOptionSerializer` and `RoundDropdownOptionSerializer` put in the payload."""
 
     def test_payload_matches_the_swagger_schema(self):
         self.client.force_authenticate(self.user)
