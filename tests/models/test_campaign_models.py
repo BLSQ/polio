@@ -535,9 +535,15 @@ class CampaignSaveMethodTest(TestCase, PolioTestCaseMixin):
         )
 
         # Create org unit types
-        cls.country_type = OrgUnitType.objects.create(name="Country", category="COUNTRY")
-        cls.region_type = OrgUnitType.objects.create(name="Region", category="REGION")
-        cls.district_type = OrgUnitType.objects.create(name="District", category="DISTRICT")
+        cls.country_type = OrgUnitType.objects.create(
+            name="Country", category="COUNTRY", organization=cls.account.organization
+        )
+        cls.region_type = OrgUnitType.objects.create(
+            name="Region", category="REGION", organization=cls.account.organization
+        )
+        cls.district_type = OrgUnitType.objects.create(
+            name="District", category="DISTRICT", organization=cls.account.organization
+        )
 
         # Create org units
         cls.country = OrgUnit.objects.create(

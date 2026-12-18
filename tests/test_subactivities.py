@@ -3,7 +3,7 @@ import datetime
 from django.contrib.auth.models import AnonymousUser
 from django.utils.timezone import now
 
-from iaso.models import Account, DataSource, Group, OrgUnit, OrgUnitType, SourceVersion
+from iaso.models import Account, DataSource, Group, Organization, OrgUnit, OrgUnitType, SourceVersion
 from iaso.test import APITestCase
 from plugins.polio.models import Campaign, Round, SubActivity, SubActivityScope
 
@@ -14,15 +14,20 @@ BASE_URL = "/api/polio/campaigns_subactivities/"
 class SubactivitiesAPITestCase(APITestCase):
     @classmethod
     def setUpTestData(cls) -> None:
-        cls.data_source = DataSource.objects.create(name="Default source")
+        organization = Organization.objects.create(name="Test Account")
+        cls.data_source = DataSource.objects.create(name="Default source", organization=organization)
         cls.default_source_version = SourceVersion.objects.create(data_source=cls.data_source, number=1)
 
         cls.now = now()
-        cls.account = Account.objects.create(name="Test Account", default_version=cls.default_source_version)
+        cls.account = Account.objects.create(
+            name="Test Account", default_version=cls.default_source_version, organization=organization
+        )
         cls.user = cls.create_user_with_profile(username="Test User", account=cls.account, permissions=[])
         cls.anon = AnonymousUser()
 
-        cls.default_org_unit_type = OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc")
+        cls.default_org_unit_type = OrgUnitType.objects.create(
+            name="Jedi Council", short_name="Cnc", organization=organization
+        )
         cls.org_unit = OrgUnit.objects.create(
             name="Test Org Unit",
             version=cls.account.default_version,

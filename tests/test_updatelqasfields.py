@@ -18,7 +18,7 @@ class UpdateLqasFieldsTestCase(APITestCase):
             name="Polio", app_id="polio.rapid.outbreak.taskforce", account=cls.account
         )
         cls.project.save()
-        cls.data_source = m.DataSource.objects.create(name="Default source")
+        cls.data_source = m.DataSource.objects.create(name="Default source", organization=cls.account.organization)
         cls.data_source.projects.add(cls.project)
         cls.data_source.save()
         cls.source_version = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)

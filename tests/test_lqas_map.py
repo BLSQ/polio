@@ -39,17 +39,23 @@ class PolioLqasAfroMapTestCase(APITestCase):
         )
         cls.unauthorized_user = cls.create_user_with_profile(username="unAuthorized", account=cls.account)
         cls.project = Project.objects.create(name="Polio", app_id="polio.rapid.outbreak.taskforce", account=cls.account)
-        cls.data_source = DataSource.objects.create(name="Default source")
+        cls.data_source = DataSource.objects.create(name="Default source", organization=cls.account.organization)
         cls.data_source.projects.add(cls.project)
         cls.data_source.save()
         cls.source_version = SourceVersion.objects.create(data_source=cls.data_source, number=1)
         cls.account.default_version = cls.source_version
         cls.account.save()
-        cls.country = OrgUnitType.objects.create(name="Country", depth=1, category="COUNTRY")
+        cls.country = OrgUnitType.objects.create(
+            name="Country", depth=1, category="COUNTRY", organization=cls.account.organization
+        )
         cls.country.projects.add(cls.project)
-        cls.region = OrgUnitType.objects.create(name="Region", depth=2, category="REGION")
+        cls.region = OrgUnitType.objects.create(
+            name="Region", depth=2, category="REGION", organization=cls.account.organization
+        )
         cls.region.projects.add(cls.project)
-        cls.district = OrgUnitType.objects.create(name="District", depth=3, category="DISTRICT")
+        cls.district = OrgUnitType.objects.create(
+            name="District", depth=3, category="DISTRICT", organization=cls.account.organization
+        )
         cls.district.projects.add(cls.project)
         cls.district.save()
         cls.region.sub_unit_types.add(cls.district)

@@ -15,13 +15,18 @@ BASE_URL = "/api/polio/vaccine/repository/"
 class VaccineRepositoryFormsAPITestCase(APITestCase, PolioTestCaseMixin):
     @classmethod
     def setUp(cls):
-        cls.data_source = m.DataSource.objects.create(name="Default source")
+        organization = m.Organization.objects.create(name="polio")
+        cls.data_source = m.DataSource.objects.create(name="Default source", organization=organization)
         cls.source_version_1 = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = m.Account.objects.create(name="polio", default_version=cls.source_version_1)
+        cls.account = m.Account.objects.create(
+            name="polio", default_version=cls.source_version_1, organization=organization
+        )
         cls.now = now()
 
-        cls.org_unit_type_country = m.OrgUnitType.objects.create(name="Country", category="COUNTRY")
-        cls.org_unit_type_district = m.OrgUnitType.objects.create(name="District")
+        cls.org_unit_type_country = m.OrgUnitType.objects.create(
+            name="Country", category="COUNTRY", organization=organization
+        )
+        cls.org_unit_type_district = m.OrgUnitType.objects.create(name="District", organization=organization)
 
         cls.campaign, cls.campaign_round_1, _, _, cls.testland, _ = cls.create_campaign(
             obr_name="Test Campaign",

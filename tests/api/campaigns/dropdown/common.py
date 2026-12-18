@@ -23,15 +23,22 @@ class CampaignDropdownAPIBase(APITestCase, PolioTestCaseMixin):
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Default source")
+        organization = m.Organization.objects.create(name="polio")
+        cls.data_source = m.DataSource.objects.create(name="Default source", organization=organization)
         cls.source_version = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = Account.objects.create(name="polio", default_version=cls.source_version)
+        cls.account = Account.objects.create(
+            name="polio", default_version=cls.source_version, organization=organization
+        )
         cls.user = cls.create_user_with_profile(username="user-1", account=cls.account)
 
         # `category="COUNTRY"` matters: Campaign.save() recomputes `country` from the COUNTRY-category
         # ancestor of initial_org_unit, so without it the campaign ends up with country=None.
-        cls.country_type = m.OrgUnitType.objects.create(name="COUNTRY", short_name="country", category="COUNTRY")
-        cls.district_type = m.OrgUnitType.objects.create(name="DISTRICT", short_name="district")
+        cls.country_type = m.OrgUnitType.objects.create(
+            name="COUNTRY", short_name="country", category="COUNTRY", organization=organization
+        )
+        cls.district_type = m.OrgUnitType.objects.create(
+            name="DISTRICT", short_name="district", organization=organization
+        )
 
         # The usual types are created by a data migration, and `name` is unique.
         cls.polio_type = CampaignType.objects.get(name=CampaignType.POLIO)
@@ -62,7 +69,9 @@ class CampaignDropdownAPIBase(APITestCase, PolioTestCaseMixin):
         )
 
         # Another account's campaign: must never show up.
-        cls.other_account = Account.objects.create(name="other", default_version=cls.source_version)
+        cls.other_account = Account.objects.create(
+            name="other", default_version=cls.source_version, organization=organization
+        )
         cls.other_campaign = Campaign.objects.create(obr_name="Campaign-other-account", account=cls.other_account)
 
     def get_payload(self, query_params=None):

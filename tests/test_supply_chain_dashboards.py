@@ -28,9 +28,12 @@ class SupplyChainDashboardsAPITestCase(APITestCase):
         cls.vrf_url = "/api/polio/dashboards/vaccine_request_forms/"
         cls.pre_alerts_url = "/api/polio/dashboards/pre_alerts/"
         cls.arrival_reports_url = "/api/polio/dashboards/arrival_reports/"
-        cls.data_source = m.DataSource.objects.create(name="Default source")
+        organization = m.Organization.objects.create(name="test account")
+        cls.data_source = m.DataSource.objects.create(name="Default source", organization=organization)
         cls.source_version_1 = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = Account.objects.create(name="test account", default_version=cls.source_version_1)
+        cls.account = Account.objects.create(
+            name="test account", default_version=cls.source_version_1, organization=organization
+        )
         cls.other_account = Account.objects.create(name="other account")
         cls.authorized_user_read = cls.create_user_with_profile(
             username="authorized_read",
@@ -41,7 +44,7 @@ class SupplyChainDashboardsAPITestCase(APITestCase):
             username="unAuthorized", account=cls.account, permissions=[]
         )
         # We need the org unit type to be able to use campaign.country
-        cls.country_type = OrgUnitType.objects.create(name="country", category="COUNTRY")
+        cls.country_type = OrgUnitType.objects.create(name="country", category="COUNTRY", organization=organization)
         cls.country = OrgUnit.objects.create(name="Outsiplou", org_unit_type=cls.country_type)
         cls.campaign = Campaign.objects.create(
             obr_name="Outsiplou-2024", account=cls.account, initial_org_unit=cls.country
@@ -213,7 +216,9 @@ class SupplyChainDashboardsAPITestCase(APITestCase):
             campaign=new_campaign, number=1, started_at=date(2023, 1, 1), ended_at=date(2023, 1, 10)
         )
 
-        jedi_squad = m.OrgUnitType.objects.create(name="Jedi Squad", short_name="Jds")
+        jedi_squad = m.OrgUnitType.objects.create(
+            name="Jedi Squad", short_name="Jds", organization=self.account.organization
+        )
 
         district_1 = OrgUnit.objects.create(
             id=5460, name="district 1", org_unit_type=jedi_squad, version=self.account.default_version
@@ -326,7 +331,9 @@ class SupplyChainDashboardsAPITestCase(APITestCase):
         round = Round.objects.create(
             campaign=campaign, number=1, started_at=date(2022, 3, 1), ended_at=date(2022, 3, 10)
         )
-        district_type, _ = OrgUnitType.objects.get_or_create(name="district", defaults={"short_name": "dis"})
+        district_type, _ = OrgUnitType.objects.get_or_create(
+            name="district", defaults={"short_name": "dis", "organization": self.account.organization}
+        )
         district = OrgUnit.objects.create(
             name=f"{obr_name} district", org_unit_type=district_type, version=self.source_version_1
         )

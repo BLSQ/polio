@@ -18,9 +18,12 @@ class CsvCampaignScopesExportViewTestCase(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Data Source")
+        organization = m.Organization.objects.create(name="Account")
+        cls.data_source = m.DataSource.objects.create(name="Data Source", organization=organization)
         cls.source_version = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = m.Account.objects.create(name="Account", default_version=cls.source_version)
+        cls.account = m.Account.objects.create(
+            name="Account", default_version=cls.source_version, organization=organization
+        )
         cls.user = cls.create_user_with_profile(
             email="john@polio.org",
             username="john",
@@ -31,20 +34,20 @@ class CsvCampaignScopesExportViewTestCase(APITestCase):
 
         cls.org_unit_a = m.OrgUnit.objects.create(
             name="A",
-            org_unit_type=m.OrgUnitType.objects.create(category="COUNTRY"),
+            org_unit_type=m.OrgUnitType.objects.create(category="COUNTRY", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             version=cls.source_version,
         )
         cls.org_unit_b = m.OrgUnit.objects.create(
             name="B",
-            org_unit_type=m.OrgUnitType.objects.create(category="REGION"),
+            org_unit_type=m.OrgUnitType.objects.create(category="REGION", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             version=cls.source_version,
             parent=cls.org_unit_a,
         )
         cls.org_unit_c = m.OrgUnit.objects.create(
             name="C",
-            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT"),
+            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             version=cls.source_version,
             parent=cls.org_unit_b,

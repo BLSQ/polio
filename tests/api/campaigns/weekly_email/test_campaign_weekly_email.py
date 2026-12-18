@@ -17,17 +17,22 @@ from plugins.polio.tasks.weekly_email import compute_values, send_notification_e
 class WeeklyEMailTestCase(APITestCase):
     @classmethod
     def setUpTestData(cls) -> None:
-        cls.data_source = m.DataSource.objects.create(name="Default source")
+        organization = m.Organization.objects.create(name="Global Health Initiative")
+        cls.data_source = m.DataSource.objects.create(name="Default source", organization=organization)
         cls.source_version_1 = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
         cls.source_version_2 = m.SourceVersion.objects.create(data_source=cls.data_source, number=2)
-        cls.jedi_squad = m.OrgUnitType.objects.create(name="Jedi Squad", short_name="Jds")
-        cls.account = Account.objects.create(name="Global Health Initiative", default_version=cls.source_version_1)
+        cls.jedi_squad = m.OrgUnitType.objects.create(name="Jedi Squad", short_name="Jds", organization=organization)
+        cls.account = Account.objects.create(
+            name="Global Health Initiative", default_version=cls.source_version_1, organization=organization
+        )
         cls.user = cls.create_user_with_profile(
             username="user", account=cls.account, permissions=[CORE_FORMS_PERMISSION]
         )
         cls.other_account = m.Account.objects.create(name="Other account")
-        cls.country_type = m.OrgUnitType.objects.create(name="Country", short_name="country")
-        cls.district_type = m.OrgUnitType.objects.create(name="District", short_name="district")
+        cls.country_type = m.OrgUnitType.objects.create(name="Country", short_name="country", organization=organization)
+        cls.district_type = m.OrgUnitType.objects.create(
+            name="District", short_name="district", organization=organization
+        )
 
         cls.org_unit = m.OrgUnit.objects.create(
             org_unit_type=cls.country_type,
