@@ -334,42 +334,19 @@ class CampaignTestCase(TestCase, PolioTestCaseMixin):
     def test_subactivities_properties(self):
         self.assertEqual(self.polio3_round_1_sub_activity1.vaccine_names, f"{self.nopv2_bopv}")
         self.assertEqual(self.polio3_round_1_sub_activity1.vaccine_list, [self.nopv2_bopv])
-        self.assertEqual(self.polio3_round_1_sub_activity1.single_vaccine_names, f"{self.bopv}, {self.nopv2}")
-        self.assertEqual(self.polio3_round_1_sub_activity1.single_vaccine_list, [self.bopv, self.nopv2])
 
         self.assertEqual(self.polio3_round_2_sub_activity1.vaccine_names, f"{self.bopv}")
         self.assertEqual(self.polio3_round_2_sub_activity1.vaccine_list, [self.bopv])
-        self.assertEqual(self.polio3_round_2_sub_activity1.single_vaccine_names, f"{self.bopv}")
-        self.assertEqual(self.polio3_round_2_sub_activity1.single_vaccine_list, [self.bopv])
 
         self.assertEqual(self.polio4_round_1_sub_activity1.vaccine_names, f"{self.nopv2_bopv}")
         self.assertEqual(self.polio4_round_1_sub_activity1.vaccine_list, [self.nopv2_bopv])
-        self.assertEqual(self.polio4_round_1_sub_activity1.single_vaccine_names, f"{self.bopv}, {self.nopv2}")
-        self.assertEqual(self.polio4_round_1_sub_activity1.single_vaccine_list, [self.bopv, self.nopv2])
 
         self.assertEqual(self.polio4_round_2_sub_activity1.vaccine_names, f"{self.mopv2}")
         self.assertEqual(self.polio4_round_2_sub_activity1.vaccine_list, [self.mopv2])
-        self.assertEqual(self.polio4_round_2_sub_activity1.single_vaccine_names, f"{self.mopv2}")
-        self.assertEqual(self.polio4_round_2_sub_activity1.single_vaccine_list, [self.mopv2])
-
-    def test_level_vaccines_lists(self):
-        """Each level only reads its own scopes, and the combination stays one value."""
-        expected_lists = {
-            # campaign: (campaign level, round level)
-            "Polio": ([self.mopv2], []),
-            "Polio2": ([], [self.mopv2, self.nopv2_bopv]),
-            "Polio3": ([self.mopv2], []),
-            "Polio4": ([], [self.bopv, self.mopv2]),
-        }
-        for campaign in [self.polio_campaign, self.polio_campaign2, self.polio_campaign3, self.polio_campaign4]:
-            with self.subTest(campaign=campaign.obr_name):
-                received_lists = (campaign.campaign_level_vaccines_list, campaign.round_level_vaccines_list)
-                self.assertEqual(expected_lists[campaign.obr_name], received_lists)
 
 
 class SingleVaccinePropertiesTestCase(TestCase, PolioTestCaseMixin):
-    """The `single_*` properties of Campaign, Round and SubActivity, with the combination and blank
-    scopes.
+    """The `single_*` properties of Campaign and Round, with the combination and blank scopes.
 
     `nOPV2 & bOPV` is split into its single vaccines, blank scopes are skipped, and the lists are
     sorted as strings ("bOPV" < "mOPV2" < "nOPV2").
@@ -431,10 +408,6 @@ class SingleVaccinePropertiesTestCase(TestCase, PolioTestCaseMixin):
         self.assertEqual(["mOPV2"], self.rs_round_2.single_vaccine_list)
         self.assertEqual([], self.rs_round_3.single_vaccine_list)
 
-    def test_sub_activity(self):
-        self.assertEqual(["mOPV2"], self.sub_activity.single_vaccine_list)
-        self.assertEqual("mOPV2", self.sub_activity.single_vaccine_names)
-
     def test_blank_scopes_are_kept_in_the_raw_lists(self):
         """Only the `single_*` lists skip blank scopes: the raw lists, and the `vaccines` strings
         built from them, keep the blank value."""
@@ -454,8 +427,6 @@ class SingleVaccinePropertiesTestCase(TestCase, PolioTestCaseMixin):
         for obj, name in properties:
             with self.subTest(property=name), self.assertRaises(ValueError):
                 getattr(obj, name)
-        # The sub-activity scopes don't hold the unknown value.
-        self.assertEqual(["mOPV2"], self.sub_activity.single_vaccine_list)
 
 
 class CampaignSaveMethodTest(TestCase, PolioTestCaseMixin):

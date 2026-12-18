@@ -354,14 +354,6 @@ class SubActivity(models.Model):
     def vaccine_names(self):
         return ", ".join(self.vaccine_list)
 
-    @property
-    def single_vaccine_list(self):
-        return single_vaccine_values(self.vaccine_list)
-
-    @property
-    def single_vaccine_names(self):
-        return ", ".join(self.single_vaccine_list)
-
 
 class Round(models.Model):
     # With the current situation/UI, all rounds must have a start date. However, there might be legacy campaigns/rounds
