@@ -32,10 +32,13 @@ class PreparednessAPITestCase(APITestCase, PolioTestCaseMixin):
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Default source")
+        organization = m.Organization.objects.create(name="polio")
+        cls.data_source = m.DataSource.objects.create(name="Default source", organization=organization)
         cls.now = timezone.now()
         cls.source_version_1 = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = Account.objects.create(name="polio", default_version=cls.source_version_1)
+        cls.account = Account.objects.create(
+            name="polio", default_version=cls.source_version_1, organization=organization
+        )
         cls.user = cls.create_user_with_profile(
             username="user", account=cls.account, permissions=[CORE_FORMS_PERMISSION]
         )

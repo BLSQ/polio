@@ -17,13 +17,16 @@ REPORTS_URL = "/api/polio/vaccine/repository_reports/"
 class VaccineRepositoryReportsAPITestCase(APITestCase, PolioTestCaseMixin):
     @classmethod
     def setUp(cls):
-        cls.data_source = m.DataSource.objects.create(name="Default source")
+        organization = m.Organization.objects.create(name="polio")
+        cls.data_source = m.DataSource.objects.create(name="Default source", organization=organization)
         cls.source_version_1 = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = m.Account.objects.create(name="polio", default_version=cls.source_version_1)
+        cls.account = m.Account.objects.create(
+            name="polio", default_version=cls.source_version_1, organization=organization
+        )
         cls.now = now()
 
-        cls.org_unit_type_country = m.OrgUnitType.objects.create(name="Country")
-        cls.org_unit_type_district = m.OrgUnitType.objects.create(name="District")
+        cls.org_unit_type_country = m.OrgUnitType.objects.create(name="Country", organization=organization)
+        cls.org_unit_type_district = m.OrgUnitType.objects.create(name="District", organization=organization)
 
         cls.campaign, cls.campaign_round_1, _, _, cls.testland, _district = cls.create_campaign(
             obr_name="Test Campaign",
@@ -192,10 +195,13 @@ class VaccineRepositoryReportsQueryPerformanceTestCase(APITestCase, PolioTestCas
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="perf_source")
+        organization = m.Organization.objects.create(name="perf_account")
+        cls.data_source = m.DataSource.objects.create(name="perf_source", organization=organization)
         cls.source_version = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = m.Account.objects.create(name="perf_account", default_version=cls.source_version)
-        cls.org_unit_type = m.OrgUnitType.objects.create(name="Country")
+        cls.account = m.Account.objects.create(
+            name="perf_account", default_version=cls.source_version, organization=organization
+        )
+        cls.org_unit_type = m.OrgUnitType.objects.create(name="Country", organization=organization)
         cls.user = cls.create_user_with_profile(username="perf_user", account=cls.account)
 
     def _make_stock_with_reports(self, name):

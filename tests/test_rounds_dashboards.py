@@ -25,7 +25,9 @@ class SupplyChainDashboardsAPITestCase(APITestCase):
             username="unAuthorized", account=cls.account, permissions=[]
         )
         # We need the org unit type to be able to use campaign.country
-        cls.country_type = OrgUnitType.objects.create(name="country", category="COUNTRY")
+        cls.country_type = OrgUnitType.objects.create(
+            name="country", category="COUNTRY", organization=cls.account.organization
+        )
         cls.country = OrgUnit.objects.create(name="Outsiplou", org_unit_type=cls.country_type)
         cls.campaign = Campaign.objects.create(
             obr_name="Outsiplou-2024", account=cls.account, initial_org_unit=cls.country

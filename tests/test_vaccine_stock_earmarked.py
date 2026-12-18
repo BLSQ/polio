@@ -32,9 +32,11 @@ class VaccineStockEarmarkedTests(APITestCase):
         cls.project = m.Project.objects.create(name="Polio", app_id="polio.projects", account=cls.account)
 
         # Create org unit type and structure
-        cls.org_unit_type_country = m.OrgUnitType.objects.create(name="COUNTRY", category="COUNTRY")
+        cls.org_unit_type_country = m.OrgUnitType.objects.create(
+            name="COUNTRY", category="COUNTRY", organization=cls.account.organization
+        )
         cls.org_unit_type_country.projects.set([cls.project])
-        cls.data_source = m.DataSource.objects.create(name="Default source")
+        cls.data_source = m.DataSource.objects.create(name="Default source", organization=cls.account.organization)
         cls.data_source.projects.set([cls.project])
         cls.source_version_1 = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
 

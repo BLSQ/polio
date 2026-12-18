@@ -26,8 +26,12 @@ class PolioAPITestCase(APITestCase, PolioTestCaseMixin):
         )
         cls.user, cls.anon, cls.user_no_perms = cls.create_base_users(cls.account, [POLIO_PERMISSION])
 
-        cls.country_type = m.OrgUnitType.objects.create(name="COUNTRY", short_name="country")
-        cls.district_type = m.OrgUnitType.objects.create(name="DISTRICT", short_name="district")
+        cls.country_type = m.OrgUnitType.objects.create(
+            name="COUNTRY", short_name="country", organization=cls.account.organization
+        )
+        cls.district_type = m.OrgUnitType.objects.create(
+            name="DISTRICT", short_name="district", organization=cls.account.organization
+        )
 
         cls.campaign, cls.round_1, cls.round_2, cls.round_3, cls.country, cls.district = cls.create_campaign(
             "Campaign", cls.account, cls.source_version, cls.country_type, cls.district_type

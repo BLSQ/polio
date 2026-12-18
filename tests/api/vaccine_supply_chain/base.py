@@ -17,18 +17,22 @@ class BaseVaccineSupplyChainAPITestCase(APITestCase):
 
     @classmethod
     def setUp(cls):
-        cls.data_source = m.DataSource.objects.create(name="Default source")
-        cls.another_data_source = m.DataSource.objects.create(name="Another source")
+        organization = m.Organization.objects.create(name="polio")
+        another_organization = m.Organization.objects.create(name="another_account")
+        cls.data_source = m.DataSource.objects.create(name="Default source", organization=organization)
+        cls.another_data_source = m.DataSource.objects.create(name="Another source", organization=another_organization)
 
         cls.now = now()
 
         cls.source_version_1 = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
         cls.another_source_version = m.SourceVersion.objects.create(data_source=cls.another_data_source, number=1)
 
-        cls.account = m.Account.objects.create(name="polio", default_version=cls.source_version_1)
+        cls.account = m.Account.objects.create(
+            name="polio", default_version=cls.source_version_1, organization=organization
+        )
 
         cls.another_account = m.Account.objects.create(
-            name="another_account", default_version=cls.another_source_version
+            name="another_account", default_version=cls.another_source_version, organization=another_organization
         )
 
         cls.default_project = m.Project.objects.create(name="Default project", app_id="default", account=cls.account)
@@ -39,7 +43,9 @@ class BaseVaccineSupplyChainAPITestCase(APITestCase):
         )
         cls.another_data_source.projects.set([cls.another_project])
 
-        cls.account_2 = m.Account.objects.create(name="second_account", default_version=cls.source_version_1)
+        cls.account_2 = m.Account.objects.create(
+            name="second_account", default_version=cls.source_version_1, organization=organization
+        )
 
         cls.anon = AnonymousUser()
 
@@ -68,11 +74,15 @@ class BaseVaccineSupplyChainAPITestCase(APITestCase):
             account=cls.account_2,
         )
 
-        cls.org_unit_type_country = m.OrgUnitType.objects.create(name="COUNTRY", category="COUNTRY")
+        cls.org_unit_type_country = m.OrgUnitType.objects.create(
+            name="COUNTRY", category="COUNTRY", organization=organization
+        )
 
         cls.org_unit_type_country.projects.set([cls.project, cls.project_2])
         cls.org_unit_type_country.save()
-        cls.org_unit_type_district = m.OrgUnitType.objects.create(name="DISTRICT", category="DISTRICT")
+        cls.org_unit_type_district = m.OrgUnitType.objects.create(
+            name="DISTRICT", category="DISTRICT", organization=organization
+        )
 
         cls.org_unit_type_district.projects.set([cls.project, cls.project_2])
         cls.org_unit_type_district.save()

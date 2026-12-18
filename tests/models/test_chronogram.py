@@ -21,9 +21,12 @@ class ChronogramTaskTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):
         # User.
-        cls.data_source = m.DataSource.objects.create(name="Data Source")
+        organization = m.Organization.objects.create(name="Account")
+        cls.data_source = m.DataSource.objects.create(name="Data Source", organization=organization)
         cls.source_version = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = m.Account.objects.create(name="Account", default_version=cls.source_version)
+        cls.account = m.Account.objects.create(
+            name="Account", default_version=cls.source_version, organization=organization
+        )
         cls.user = cls.create_user_with_profile(
             email="john@polio.org",
             username="test",
@@ -163,9 +166,12 @@ class ChronogramTemplateTaskTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):
         # User.
-        cls.data_source = m.DataSource.objects.create(name="Data Source")
+        organization = m.Organization.objects.create(name="Account")
+        cls.data_source = m.DataSource.objects.create(name="Data Source", organization=organization)
         cls.source_version = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = m.Account.objects.create(name="Account", default_version=cls.source_version)
+        cls.account = m.Account.objects.create(
+            name="Account", default_version=cls.source_version, organization=organization
+        )
         cls.user = cls.create_user_with_profile(
             email="john@polio.org",
             username="test",

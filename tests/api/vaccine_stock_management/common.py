@@ -37,7 +37,9 @@ class StockVariationFiltersAPIBase(APITestCase):
             ],
         )
 
-        cls.org_unit_type_country = m.OrgUnitType.objects.create(name="COUNTRY", category="COUNTRY")
+        cls.org_unit_type_country = m.OrgUnitType.objects.create(
+            name="COUNTRY", category="COUNTRY", organization=cls.account.organization
+        )
         cls.org_unit_type_country.projects.set([cls.project])
         cls.country = m.OrgUnit.objects.create(
             org_unit_type=cls.org_unit_type_country,
@@ -190,7 +192,9 @@ class StockVariationFiltersAPIBase(APITestCase):
             cls.other_source_version,
             cls.other_project,
         ) = cls.create_account_datasource_version_project("Other source", "other_filters_account", "Other project")
-        cls.other_account_org_unit_type = m.OrgUnitType.objects.create(name="COUNTRY OTHER", category="COUNTRY")
+        cls.other_account_org_unit_type = m.OrgUnitType.objects.create(
+            name="COUNTRY OTHER", category="COUNTRY", organization=cls.other_account.organization
+        )
         cls.other_account_org_unit_type.projects.set([cls.other_project])
         cls.other_account_country = m.OrgUnit.objects.create(
             org_unit_type=cls.other_account_org_unit_type,
