@@ -28,6 +28,7 @@ from plugins.polio.models.base import (
     CampaignGroup,
     CampaignType,
     Round,
+    RoundScope,
     VaccineAuthorization,
 )
 from plugins.polio.services.campaign import (
@@ -35,6 +36,7 @@ from plugins.polio.services.campaign import (
     remove_out_of_scope_org_units_from_sub_activities,
 )
 from plugins.polio.vaccines.vaccines import NOPV2
+from plugins.polio.vaccines.viruses import allowed_vaccine_values, invalid_vaccines_for_virus
 
 
 class CampaignSerializer(serializers.ModelSerializer):
@@ -99,7 +101,44 @@ class CampaignSerializer(serializers.ModelSerializer):
         if (not is_polio) and data.get("integrated_campaigns", None):
             raise serializers.ValidationError("Non Polio campaign cannot have integrated campaigns")
 
+        self.validate_scope_vaccines_against_virus(data)
+
         return data
+
+    def validate_scope_vaccines_against_virus(self, data):
+        """The virus restricts which vaccines its scopes may hold (IPV_VACCINE_TYPE_PLAN.md §3).
+
+        Gated on the virus, not on the polio campaign type: legacy campaigns carry no campaign
+        type, and the UI re-submits an empty list, so gating on the type would skip the check on
+        exactly the campaigns that have one.
+
+        Only newly submitted values are checked, so a campaign whose stored scopes predate the
+        matrix stays saveable without touching them.
+        """
+        virus = data.get("virus", self.instance.virus if self.instance else None)
+        allowed = allowed_vaccine_values(virus)
+        if allowed is None:
+            return
+
+        submitted = [scope.get("vaccine", "") for scope in data.get("scopes", [])]
+        for round_data in data.get("rounds", []):
+            submitted += [scope.get("vaccine", "") for scope in round_data.get("scopes", [])]
+
+        stored = set()
+        if self.instance:
+            stored = set(self.instance.scopes.values_list("vaccine", flat=True))
+            stored |= set(RoundScope.objects.filter(round__campaign=self.instance).values_list("vaccine", flat=True))
+
+        invalid = invalid_vaccines_for_virus(virus, [value for value in submitted if value not in stored])
+        if invalid:
+            raise serializers.ValidationError(
+                {
+                    "scopes": (
+                        f"Vaccine(s) {', '.join(invalid)} cannot be used for virus {virus}. "
+                        f"Allowed: {', '.join(allowed)}."
+                    )
+                }
+            )
 
     def validate_integrated_to(self, integrated_to):
         if not integrated_to:
