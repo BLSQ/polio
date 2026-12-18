@@ -20,9 +20,7 @@ class CampaignVirusVaccineValidationAPITestCase(APITestCase, PolioTestCaseMixin)
         cls.account, _, cls.source_version, cls.project = cls.create_account_datasource_version_project(
             source_name="Data Source", account_name="Account", project_name="Project"
         )
-        cls.user = cls.create_user_with_profile(
-            username="user", account=cls.account, permissions=[POLIO_PERMISSION]
-        )
+        cls.user = cls.create_user_with_profile(username="user", account=cls.account, permissions=[POLIO_PERMISSION])
         cls.country_type = cls.create_org_unit_type(name="COUNTRY", projects=[cls.project])
         cls.district_type = cls.create_org_unit_type(name="DISTRICT", projects=[cls.project])
 
@@ -48,9 +46,7 @@ class CampaignVirusVaccineValidationAPITestCase(APITestCase, PolioTestCaseMixin)
             "obr_name": obr_name,
             "virus": virus,
             "separate_scopes_per_round": False,
-            "scopes": [
-                {"vaccine": vaccine, "group": {"org_units": [district.id]}} for vaccine in scope_vaccines
-            ],
+            "scopes": [{"vaccine": vaccine, "group": {"org_units": [district.id]}} for vaccine in scope_vaccines],
             "rounds": [],
         }
         return self.client.post("/api/polio/campaigns/", payload, format="json")
@@ -210,9 +206,7 @@ class CampaignVirusVaccineValidationAPITestCase(APITestCase, PolioTestCaseMixin)
         campaign.save()
         payload = self.get_payload(campaign)
 
-        response = self.client.put(
-            f"/api/polio/campaigns/{campaign.id}/", {**payload, "virus": "PV1"}, format="json"
-        )
+        response = self.client.put(f"/api/polio/campaigns/{campaign.id}/", {**payload, "virus": "PV1"}, format="json")
 
         self.assertEqual(200, response.status_code, response.content)
         campaign.refresh_from_db()

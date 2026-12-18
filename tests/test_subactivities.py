@@ -148,15 +148,11 @@ class SubActivityVirusVaccineValidationAPITestCase(APITestCase):
         )
         cls.legacy_group = Group.objects.create(name="Legacy group", source_version=cls.source_version)
         cls.legacy_group.org_units.add(cls.org_unit)
-        SubActivityScope.objects.create(
-            subactivity=cls.legacy_sub_activity, group=cls.legacy_group, vaccine="mOPV2"
-        )
+        SubActivityScope.objects.create(subactivity=cls.legacy_sub_activity, group=cls.legacy_group, vaccine="mOPV2")
 
         # Another account, to check the error can't describe a campaign the user can't see.
         cls.other_account = Account.objects.create(name="Other account", default_version=cls.source_version)
-        cls.other_user = cls.create_user_with_profile(
-            username="other_user", account=cls.other_account, permissions=[]
-        )
+        cls.other_user = cls.create_user_with_profile(username="other_user", account=cls.other_account, permissions=[])
 
     def setUp(self):
         self.client.force_authenticate(self.user)
@@ -203,9 +199,7 @@ class SubActivityVirusVaccineValidationAPITestCase(APITestCase):
             "name": "Legacy renamed",
             "start_date": "2022-03-01",
             "end_date": "2022-03-31",
-            "scopes": [
-                {"group": {"name": "Legacy group", "org_units": [self.org_unit.id]}, "vaccine": "mOPV2"}
-            ],
+            "scopes": [{"group": {"name": "Legacy group", "org_units": [self.org_unit.id]}, "vaccine": "mOPV2"}],
         }
 
         response = self.client.put(BASE_URL + str(self.legacy_sub_activity.id) + "/", data, format="json")
