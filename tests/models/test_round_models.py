@@ -147,3 +147,138 @@ class RoundModelTestCase(APITestCase, PolioTestCaseMixin):
     def test_str_without_campaign(self):
         round_without_campaign = pm.Round.objects.create(number=99)
         self.assertEqual(str(round_without_campaign), f"Round {round_without_campaign.pk}")
+
+
+class RoundQuerySetVaccineFilterTestCase(APITestCase, PolioTestCaseMixin):
+    """`RoundQuerySet.filter_by_vaccine_name`: the rounds whose scope holds the given value.
+
+    The match is exact, so the combination is a value of its own: `nOPV2` doesn't find a
+    `nOPV2 & bOPV` scope. POLIO-2239 expands it; these tests pin what it expands from. The query
+    count is pinned too, since the filter promises prefetched scopes.
+    """
+
+    # The main query, plus one prefetch each for `scopes` and `campaign__scopes`.
+    EXPECTED_QUERY_COUNT = 3
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.account, cls.datasource, cls.source_version, cls.project = cls.create_account_datasource_version_project(
+            "Default source", "Default account", "Default project"
+        )
+        cls.ou_type_country = cls.create_org_unit_type(name="COUNTRY", projects=[cls.project])
+        cls.ou_type_district = cls.create_org_unit_type(name="DISTRICT", projects=[cls.project])
+
+        # A campaign scope holding the combination, and one holding a single vaccine.
+        cls.combined_campaign = cls.create_scoped_campaign("COMBINED", "nOPV2 & bOPV")
+        cls.single_campaign = cls.create_scoped_campaign("SINGLE", "nOPV2")
+
+        # Round scopes instead of a campaign scope, to cover the other branch of the filter's Q.
+        # The campaign keeps the mOPV2 campaign scope it was created with, which must be ignored.
+        cls.round_scope_campaign = cls.create_scoped_campaign("ROUND_SCOPE", "mOPV2")
+        cls.round_scope_campaign.separate_scopes_per_round = True
+        cls.round_scope_campaign.save()
+        round_scope_rounds = cls.round_scope_campaign.rounds.order_by("number")
+        cls.add_scope_to_round(round_scope_rounds[0], [], "bOPV", cls.source_version)
+        cls.add_scope_to_round(round_scope_rounds[1], [], "nOPV2 & bOPV", cls.source_version)
+
+    @classmethod
+    def create_scoped_campaign(cls, name, vaccine):
+        campaign, *_ = cls.create_campaign(
+            obr_name=name,
+            account=cls.account,
+            source_version=cls.source_version,
+            country_ou_type=cls.ou_type_country,
+            district_ou_type=cls.ou_type_district,
+            country_name=f"{name}_COUNTRY",
+            district_name=f"{name}_DISTRICT",
+            vaccine=vaccine,
+        )
+        return campaign
+
+    @classmethod
+    def add_campaign_scope_without_org_units(cls, campaign, vaccine):
+        group = m.Group.objects.create(
+            name=f"{campaign.obr_name}_{vaccine}_campaign_scope", source_version=cls.source_version
+        )
+        return pm.CampaignScope.objects.create(campaign=campaign, vaccine=vaccine, group=group)
+
+    @staticmethod
+    def consume(queryset):
+        """Read everything the queryset promises to have fetched, so a missing `select_related`
+        or `prefetch_related` shows up as extra queries rather than passing silently."""
+        return [
+            (
+                rnd.campaign.obr_name,
+                [scope.vaccine for scope in rnd.scopes.all()],
+                [scope.vaccine for scope in rnd.campaign.scopes.all()],
+            )
+            for rnd in queryset
+        ]
+
+    @staticmethod
+    def rounds_by_campaign(rounds):
+        """{obr_name: [round numbers]} of `rounds`."""
+        received = {}
+        for rnd in rounds.order_by("number"):
+            received.setdefault(rnd.campaign.obr_name, []).append(rnd.number)
+        return received
+
+    def received_rounds_by_campaign(self, vaccine_name):
+        return self.rounds_by_campaign(pm.Round.objects.filter_by_vaccine_name(vaccine_name))
+
+    def test_a_single_vaccine_matches_the_scopes_holding_exactly_it(self):
+        """The combined scope is not matched: that's what POLIO-2239 changes."""
+        self.assertEqual({"SINGLE": [1, 2, 3]}, self.received_rounds_by_campaign("nOPV2"))
+        self.assertEqual({"ROUND_SCOPE": [1]}, self.received_rounds_by_campaign("bOPV"))
+
+    def test_the_combination_matches_the_scopes_holding_it(self):
+        expected = {"COMBINED": [1, 2, 3], "ROUND_SCOPE": [2]}
+        self.assertEqual(expected, self.received_rounds_by_campaign("nOPV2 & bOPV"))
+
+    def test_round_scopes_are_ignored_when_the_campaign_uses_campaign_scopes(self):
+        campaign = self.create_scoped_campaign("STALE_ROUND_SCOPE", "mOPV2")
+        self.add_scope_to_round(campaign.rounds.get(number=1), [], "bOPV", self.source_version)
+
+        self.assertNotIn("STALE_ROUND_SCOPE", self.received_rounds_by_campaign("bOPV"))
+        self.assertEqual([1, 2, 3], self.received_rounds_by_campaign("mOPV2")["STALE_ROUND_SCOPE"])
+
+    def test_campaign_scopes_are_ignored_when_the_campaign_uses_round_scopes(self):
+        """ROUND_SCOPE keeps its mOPV2 campaign scope, but only its round scopes count."""
+        self.assertNotIn("ROUND_SCOPE", self.received_rounds_by_campaign("mOPV2"))
+
+    def test_a_vaccine_no_scope_holds_matches_nothing(self):
+        self.assertEqual({}, self.received_rounds_by_campaign("IPV"))
+
+    def test_an_unknown_value_matches_nothing(self):
+        for vaccine_name in ["foo", "nopv2", "mOPV2 & bOPV", "nOPV2&bOPV", " nOPV2 "]:
+            with self.subTest(vaccine_name=vaccine_name):
+                self.assertEqual({}, self.received_rounds_by_campaign(vaccine_name))
+
+    def test_a_blank_value_matches_the_blank_scopes(self):
+        """Scope `vaccine` fields are `blank=True`, so a blank filter is an exact match on them.
+        POLIO-2239 makes a blank value match nothing instead."""
+        self.assertEqual({}, self.received_rounds_by_campaign(""))
+
+        blank_campaign = self.create_scoped_campaign("BLANK", "mOPV2")
+        self.add_campaign_scope_without_org_units(blank_campaign, "")
+
+        self.assertEqual({"BLANK": [1, 2, 3]}, self.received_rounds_by_campaign(""))
+
+    def test_a_round_matching_two_campaign_scopes_is_returned_once_per_scope(self):
+        """Known shape of today's filter: it joins the scopes without `.distinct()`, so a round
+        comes back once per matching scope. Only one scope can hold a given value, so this is
+        only reachable through a filter matching several values, which POLIO-2239 introduces."""
+        received = pm.Round.objects.filter_by_vaccine_name("nOPV2")
+
+        self.assertEqual(3, received.count())
+        self.assertEqual(3, len(set(received)))
+
+    def test_query_count_does_not_grow_with_the_number_of_matching_rounds(self):
+        with self.assertNumQueries(self.EXPECTED_QUERY_COUNT):
+            self.assertEqual(3, len(self.consume(pm.Round.objects.filter_by_vaccine_name("nOPV2"))))
+
+        # 3 more matching rounds, under a different country.
+        self.create_scoped_campaign("EXTRA", "nOPV2")
+
+        with self.assertNumQueries(self.EXPECTED_QUERY_COUNT):
+            self.assertEqual(6, len(self.consume(pm.Round.objects.filter_by_vaccine_name("nOPV2"))))

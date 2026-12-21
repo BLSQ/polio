@@ -34,6 +34,7 @@ from plugins.polio.services.campaign import (
     delete_old_scopes_after_scope_level_switch,
     remove_out_of_scope_org_units_from_sub_activities,
 )
+from plugins.polio.vaccines.vaccines import NOPV2
 
 
 class CampaignSerializer(serializers.ModelSerializer):
@@ -204,7 +205,7 @@ class CampaignSerializer(serializers.ModelSerializer):
         c_rounds = [r for r in campaign.rounds.all()]
         nOPV2_rounds = []
         for r in c_rounds:
-            if "nOPV2" in r.vaccine_names:
+            if NOPV2.value in r.single_vaccine_list:
                 nOPV2_rounds.append(r)
 
         if initial_org_unit and len(nOPV2_rounds) > 0:
@@ -363,7 +364,7 @@ class CampaignSerializer(serializers.ModelSerializer):
         c_rounds = [r for r in campaign.rounds.all()]
         nOPV2_rounds = []
         for r in c_rounds:
-            if "nOPV2" in r.vaccine_names:
+            if NOPV2.value in r.single_vaccine_list:
                 nOPV2_rounds.append(r)
         if initial_org_unit and len(nOPV2_rounds) > 0:
             try:
