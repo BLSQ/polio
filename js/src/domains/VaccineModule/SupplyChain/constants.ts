@@ -36,16 +36,10 @@ export const singleVaccinesList = [
         label: 'bOPV',
         value: 'bOPV',
     },
+    {
+        label: 'IPV',
+        value: 'IPV',
+    },
 ];
 
-export const IPV_VACCINE = 'IPV';
-
-export const ipvVaccineOption = {
-    label: IPV_VACCINE,
-    value: IPV_VACCINE,
-};
-
-export const vrfVaccineFilterOptions = [
-    ...singleVaccinesList,
-    ipvVaccineOption,
-];
+export const vrfVaccineFilterOptions = singleVaccinesList;

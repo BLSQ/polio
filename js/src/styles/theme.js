@@ -153,10 +153,11 @@ export const useStyles = makeStyles(() => ({
     vaccinesSelect: {
         fontSize: 12,
         position: 'relative',
-        width: '160px',
-        height: theme.spacing(3),
-        paddingTop: theme.spacing(1),
-        paddingBottom: theme.spacing(1),
+        width: '100%',
+        minHeight: theme.spacing(3),
+        whiteSpace: 'nowrap',
+        paddingTop: theme.spacing(0.5),
+        paddingBottom: theme.spacing(0.5),
         display: 'inline-flex',
         justifyContent: 'flex-start',
         alignItems: 'center',
@@ -172,6 +173,7 @@ export const useStyles = makeStyles(() => ({
         marginRight: `${theme.spacing(1)} !important`,
         width: 18,
         height: 18,
+        flexShrink: 0,
         borderRadius: '100%',
         border: `1px solid ${theme.palette.primary.main}`,
         display: 'inline-block',
@@ -190,8 +192,14 @@ export const useStyles = makeStyles(() => ({
     vaccinesList: {
         paddingBottom: 0,
         paddingTop: 0,
-        position: 'relative',
-        left: -16,
+        paddingLeft: 0,
+        paddingRight: 0,
+    },
+    vaccinesLegendList: {
+        maxHeight: 440,
+        overflowY: 'auto',
+        paddingTop: 0,
+        paddingBottom: 0,
     },
     tab: {
         '& .MuiTab-wrapper': {
