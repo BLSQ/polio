@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from plugins.polio.vaccines.vaccines import get_vaccine
+from plugins.polio.models.vaccines.vaccines import get_vaccine
 
 
 DOSES_PER_VIAL_CONFIG_SLUG = "vaccine_doses_per_vial"
