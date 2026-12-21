@@ -5,8 +5,9 @@ from django.core.management.base import BaseCommand
 from django.db.models import Q
 
 from plugins.polio.models import Round, VaccineStock
-from plugins.polio.models.base import VACCINES, VaccineStockHistory
+from plugins.polio.models.base import VaccineStockHistory
 from plugins.polio.tasks.archive_vaccine_stock_for_rounds import archive_stock_for_round
+from plugins.polio.vaccines.vaccines import scope_vaccines
 
 
 logger = getLogger(__name__)
@@ -22,7 +23,7 @@ class Command(BaseCommand):
             .order_by("ended_at")
         )
 
-        vaccines = [v[0] for v in VACCINES]
+        vaccines = [vaccine.value for vaccine in scope_vaccines()]
 
         for vaccine in vaccines:
             rounds_for_vaccine = rounds_to_update.filter(
