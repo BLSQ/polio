@@ -6,7 +6,7 @@ from plugins.polio.models import (
     Campaign,
     Round,
 )
-from plugins.polio.vaccines.utils import single_vaccine_values
+from plugins.polio.models.vaccines.utils import single_vaccine_values
 
 
 VACCINE_LIST_SCHEMA = serializers.ListField(child=serializers.CharField(), read_only=True)

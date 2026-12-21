@@ -10,8 +10,8 @@ from plugins.polio.models.base import (
     Campaign,
     Round,
 )
+from plugins.polio.models.vaccines.vaccines import NOPV2
 from plugins.polio.settings import NOPV2_VACCINE_TEAM_NAME
-from plugins.polio.vaccines.vaccines import NOPV2
 
 
 def send_missing_vaccine_authorization_for_campaign_email(obr_name, org_unit, account):

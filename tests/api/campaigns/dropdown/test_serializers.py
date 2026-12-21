@@ -6,8 +6,8 @@ from plugins.polio.models import (
     SubActivity,
     SubActivityScope,
 )
+from plugins.polio.models.vaccines.vaccines import VACCINES
 from plugins.polio.tests.api.campaigns.dropdown.common import CampaignDropdownAPIBase
-from plugins.polio.vaccines.vaccines import VACCINES
 
 
 class CampaignDropdownSerializersAPITestCase(SwaggerTestCaseMixin, CampaignDropdownAPIBase):

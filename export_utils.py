@@ -7,7 +7,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.styles.borders import Border, Side
 
-from plugins.polio.vaccines.vaccines import BOPV, MOPV2, NOPV2, NOPV2_BOPV
+from plugins.polio.models.vaccines.vaccines import BOPV, MOPV2, NOPV2, NOPV2_BOPV
 
 
 CALENDAR_COLUMNS_CELL_WIDTH = 25.75

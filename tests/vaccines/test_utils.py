@@ -1,7 +1,7 @@
 from django.test import SimpleTestCase
 
-from plugins.polio.vaccines import vaccines as v
-from plugins.polio.vaccines.utils import single_vaccine_values
+from plugins.polio.models.vaccines import vaccines as v
+from plugins.polio.models.vaccines.utils import single_vaccine_values
 
 
 class SingleVaccineValuesTestCase(SimpleTestCase):
