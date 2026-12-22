@@ -13,18 +13,15 @@ from translated_fields import TranslatedFieldAdmin
 
 from iaso.admin import IasoJSONEditorWidget
 from plugins.polio.api.vaccines.supply_chain import validate_rounds_and_campaign
-from plugins.polio.models.base import VaccineStockHistory
-from plugins.polio.preparedness.display_utils import (
-    MISSING_CAMPAIGN_LABEL,
-    format_campaign_country,
-    format_campaign_obr_name,
-    format_round_campaign_obr_name,
-    format_vaccine_stock_country,
-    format_vaccine_stock_vaccine,
+from plugins.polio.budget.models import (
+    BudgetProcess,
+    BudgetStep,
+    BudgetStepFile,
+    BudgetStepLink,
+    MailTemplate,
+    WorkflowModel,
 )
-
-from .budget.models import BudgetProcess, BudgetStep, BudgetStepFile, BudgetStepLink, MailTemplate, WorkflowModel
-from .models import (
+from plugins.polio.models import (
     Campaign,
     CampaignGroup,
     CampaignType,
@@ -52,6 +49,16 @@ from .models import (
     VaccineStock,
     create_polio_notifications_async,
 )
+from plugins.polio.models.base import VaccineStockHistory
+from plugins.polio.preparedness.display_utils import (
+    MISSING_CAMPAIGN_LABEL,
+    format_campaign_country,
+    format_campaign_obr_name,
+    format_round_campaign_obr_name,
+    format_vaccine_stock_country,
+    format_vaccine_stock_vaccine,
+)
+
 from .models.performance_thresholds import PerformanceThresholds
 
 
@@ -321,7 +328,29 @@ class VaccinePreAlertAdminInline(admin.TabularInline):
 class VaccineRequestAdminForm(forms.ModelForm):
     class Meta:
         model = VaccineRequestForm
-        fields = "__all__"
+        fields = [
+            "deleted_at",
+            "md5",
+            "file_last_scan",
+            "file_scan_status",
+            "file",
+            "campaign",
+            "vaccine_type",
+            "rounds",
+            "date_vrf_signature",
+            "date_vrf_reception",
+            "date_dg_approval",
+            "quantities_ordered_in_doses",
+            "vrf_type",
+            "wastage_rate_used_on_vrf",
+            "date_vrf_submission_to_orpg",
+            "quantities_approved_by_orpg_in_doses",
+            "date_rrt_orpg_approval",
+            "date_vrf_submitted_to_dg",
+            "quantities_approved_by_dg_in_doses",
+            "comment",
+            "target_population",
+        ]
 
     def clean(self):
         cleaned_data = super().clean()

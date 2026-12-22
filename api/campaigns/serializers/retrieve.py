@@ -3,10 +3,7 @@ from rest_framework import serializers
 from plugins.polio.api.campaign_groups.serializers import CampaignNameSerializer
 from plugins.polio.api.campaigns.serializers.campaigns import CampaignSerializer
 from plugins.polio.api.campaigns.serializers.shared import CampaignTypeIdAndNameSerializer
-from plugins.polio.models import (
-    Campaign,
-)
-from plugins.polio.preparedness.spreadsheet_manager import (
+from plugins.polio.models.base import (
     Campaign,
 )
 

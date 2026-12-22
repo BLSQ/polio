@@ -5,15 +5,13 @@ from plugins.polio.api.campaigns.serializers.campaigns import CampaignSerializer
 from plugins.polio.api.campaigns.serializers.shared import CampaignScopeSerializer, CampaignTypeSerializer
 from plugins.polio.api.rounds.serializers import RoundScopeSerializer, RoundSerializer
 from plugins.polio.api.shared_serializers import GroupSerializer
-from plugins.polio.models import (
+from plugins.polio.models.base import (
     Campaign,
     CampaignScope,
     Round,
     RoundScope,
-)
-from plugins.polio.models.base import SubActivity, SubActivityScope
-from plugins.polio.preparedness.spreadsheet_manager import (
-    Campaign,
+    SubActivity,
+    SubActivityScope,
 )
 
 

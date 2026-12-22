@@ -49,43 +49,15 @@ from plugins.polio.preparedness.display_utils import (
 )
 from plugins.polio.preparedness.parser import open_sheet_by_url
 from plugins.polio.preparedness.spread_cache import CachedSpread
+from plugins.polio.vaccines.utils import DOSES_PER_VIAL_CONFIG_SLUG, single_vaccine_values
+from plugins.polio.vaccines.vaccines import INDIVIDUAL_VACCINES, VACCINES
+from plugins.polio.vaccines.viruses import VIRUSES
 
 
 REGULAR = "regular"
 PREVENTIVE = "is_preventive"
 PLANNED = "is_planned"
 ON_HOLD = "on_hold"
-DOSES_PER_VIAL_CONFIG_SLUG = "vaccine_doses_per_vial"
-
-VIRUSES = [
-    ("PV1", _("PV1")),
-    ("PV2", _("PV2")),
-    ("PV3", _("PV3")),
-    ("cVDPV2", _("cVDPV2")),
-    ("WPV1", _("WPV1")),
-    ("PV1 & cVDPV2", _("PV1 & cVDPV2")),
-    ("cVDPV1 & cVDPV2", _("cVDPV1 & cVDPV2")),
-]
-
-VACCINES = [
-    ("mOPV2", _("mOPV2")),
-    ("nOPV2", _("nOPV2")),
-    ("bOPV", _("bOPV")),
-    ("nOPV2 & bOPV", _("nOPV2 & bOPV")),
-]
-
-INDIVIDUAL_VACCINES = [
-    ("mOPV2", _("mOPV2")),
-    ("nOPV2", _("nOPV2")),
-    ("bOPV", _("bOPV")),
-    ("IPV", _("IPV")),
-]
-
-DOSES_PER_VIAL = {
-    "mOPV2": 20,
-    "nOPV2": 50,
-    "bOPV": 20,
-}
 
 LANGUAGES = [
     ("FR", "Français"),
@@ -178,6 +150,9 @@ class RoundScope(models.Model):
         unique_together = [("round", "vaccine")]
         ordering = ["round", "vaccine"]
 
+    def __str__(self) -> str:
+        return f"{self.round} - {self.vaccine or 'All vaccines'}"
+
 
 def make_group_campaign_scope():
     return Group.objects.create(name="hidden campaignScope")
@@ -199,6 +174,9 @@ class CampaignScope(models.Model):
         unique_together = [("campaign", "vaccine")]
         ordering = ["campaign", "vaccine"]
 
+    def __str__(self) -> str:
+        return f"{self.campaign} - {self.vaccine or 'All vaccines'}"
+
 
 class RoundDateHistoryEntryQuerySet(models.QuerySet):
     def filter_for_user(self, user: Union[User, AnonymousUser]):
@@ -209,7 +187,6 @@ class RoundDateHistoryEntryQuerySet(models.QuerySet):
 
 
 class RoundDateHistoryEntry(models.Model):
-    objects = RoundDateHistoryEntryQuerySet.as_manager()
     previous_started_at = models.DateField(null=True, blank=True)
     previous_ended_at = models.DateField(null=True, blank=True)
     started_at = models.DateField(null=True, blank=True)
@@ -231,12 +208,14 @@ class RoundDateHistoryEntry(models.Model):
     modified_by = models.ForeignKey("auth.User", on_delete=models.PROTECT, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    objects = RoundDateHistoryEntryQuerySet.as_manager()
+
     def __str__(self):
         if not self.round_id:
             return f"Round date history {self.pk}"
         round_label = format_round_campaign_obr_name(self.round, empty="?")
         number = self.round.number if self.round.number is not None else "?"
-        return f"{round_label} – Round {number} ({self.created_at:%Y-%m-%d})"
+        return f"{round_label} - Round {number} ({self.created_at:%Y-%m-%d})"
 
 
 class ReasonForDelay(SoftDeletableModel):
@@ -335,6 +314,9 @@ class SubActivityScope(models.Model):
 
     vaccine = models.CharField(max_length=12, choices=VACCINES, blank=True)
 
+    def __str__(self) -> str:
+        return f"{self.subactivity} - {self.vaccine or 'All vaccines'}"
+
 
 AGE_UNITS = [
     ("m", "Months"),
@@ -372,29 +354,8 @@ class SubActivity(models.Model):
     def vaccine_names(self):
         return ", ".join(self.vaccine_list)
 
-    @property
-    def single_vaccine_list(self):
-        vaccines = set(self.vaccine_list)
-        return sorted(list(Campaign.split_combined_vaccines(vaccines)))
-
-    @property
-    def single_vaccine_names(self):
-        return ", ".join(self.single_vaccine_list)
-
 
 class Round(models.Model):
-    class Meta:
-        ordering = ["number", "started_at"]
-        constraints = [
-            models.CheckConstraint(
-                name="round_planned_requires_population_data",
-                check=Q(
-                    Q(is_planned=False)
-                    | (Q(target_population__isnull=False) & Q(percentage_covered_target_population__isnull=False))
-                ),
-            )
-        ]
-
     # With the current situation/UI, all rounds must have a start date. However, there might be legacy campaigns/rounds
     # floating around in production, and therefore consumer code must assume that this field might be NULL
     started_at = models.DateField(null=True, blank=True)
@@ -449,11 +410,23 @@ class Round(models.Model):
 
     objects = models.Manager.from_queryset(RoundQuerySet)()
 
+    class Meta:
+        ordering = ["number", "started_at"]
+        constraints = [
+            models.CheckConstraint(
+                name="round_planned_requires_population_data",
+                check=Q(
+                    Q(is_planned=False)
+                    | (Q(target_population__isnull=False) & Q(percentage_covered_target_population__isnull=False))
+                ),
+            )
+        ]
+
     def __str__(self):
         if self.number is not None:
             obr_name = format_round_campaign_obr_name(self, empty=None)
             if obr_name:
-                return f"{obr_name} – Round {self.number}"
+                return f"{obr_name} - Round {self.number}"
         return f"Round {self.pk}"
 
     def delete(self, *args, **kwargs):
@@ -531,20 +504,12 @@ class Round(models.Model):
 
     @property
     def single_vaccine_list(self):
-        vaccines = set(self.vaccine_list)
-        return sorted(list(Campaign.split_combined_vaccines(vaccines)))
+        return single_vaccine_values(self.vaccine_list)
 
     @property
     def vaccine_names(self):
         """Vaccines used for the round, in string form for easy use in API. Not including sub-activities"""
         return ", ".join(sorted(list(self.vaccine_list)))
-
-    @property
-    def single_vaccine_names(self):
-        """Vaccines used for the round, splitting type bOPV & nOPV2 into it's component vaccines.
-        In string form for easy use in API.
-        Not including sub-activities"""
-        return ", ".join(sorted(list(self.single_vaccine_list)))
 
     @property
     def subactivities_vaccine_list(self):
@@ -560,18 +525,6 @@ class Round(models.Model):
         return sorted(list(vaccines))
 
     @property
-    def subactivities_single_vaccine_list(self):
-        return sorted(list(Campaign.split_combined_vaccines(set(self.subactivities_vaccine_list))))
-
-    @property
-    def subactivities_vaccine_names(self):
-        return ", ".join(self.subactivities_vaccine_list)
-
-    @property
-    def subactivities_single_vaccine_names(self):
-        return ", ".join(self.subactivities_single_vaccine_list)
-
-    @property
     def vaccine_list_extended(self):
         """list of vaccines including from sub-activities"""
         vaccines = set()
@@ -580,16 +533,8 @@ class Round(models.Model):
         return sorted(list(vaccines))
 
     @property
-    def single_vaccine_list_extended(self):
-        return sorted(list(Campaign.split_combined_vaccines(set(self.vaccine_list_extended))))
-
-    @property
     def vaccine_names_extended(self):
         return ", ".join(self.vaccine_list_extended)
-
-    @property
-    def single_vaccine_names_extended(self):
-        return ", ".join(self.single_vaccine_list_extended)
 
     @property
     def districts_count_calculated(self):
@@ -957,7 +902,7 @@ class Campaign(SoftDeletableModel):
         started_rounds = self.rounds.filter(started_at__lte=reference_date)
         return started_rounds.count() > 0
 
-    def find_rounds_with_date(self, date_type="start", round_number=None):
+    def find_rounds_with_date(self, date_type="start", round_number=None) -> QuerySet[Round]:
         rounds = self.rounds.all()
         if round_number is not None:
             rounds = rounds.filter(number=round_number)
@@ -965,6 +910,7 @@ class Campaign(SoftDeletableModel):
             return rounds.exclude(started_at=None).order_by("-started_at")
         if date_type == "end":
             return rounds.exclude(ended_at=None).order_by("-ended_at")
+        return rounds.none()
 
     def find_last_round_with_date(self, date_type="start", round_number=None):
         return self.find_rounds_with_date(date_type, round_number).first()
@@ -1002,16 +948,6 @@ class Campaign(SoftDeletableModel):
         return sorted(list(vaccines))
 
     @property
-    def campaign_level_single_vaccines_list(self):
-        """Same as self.campaign_level_vaccines_list, but the vaccine type nOPV2&bOPV2 is split.
-        So a campaign with nOPV2 and nOPV2&bOPV2 in its scopes will only have 2 elements in the list.
-        Useful when dealing with actual vaccines, eg: vaccine stocks
-
-        """
-        vaccines = set(self.campaign_level_vaccines_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
-
-    @property
     def round_level_vaccines_list(self):
         """vaccines from round level scopes, excluding subactivities
         Combined type nOPV2&bOPV2 is treated as separate from its components nOPV2 and bOPV2
@@ -1032,42 +968,6 @@ class Campaign(SoftDeletableModel):
         return sorted(list(vaccines))
 
     @property
-    def round_level_single_vaccines_list(self):
-        """Same as self.round_level_vaccines_list, but the vaccine type nOPV2&bOPV2 is split.
-        So a campaign with nOPV2 and nOPV2&bOPV2 in its scopes will only have 2 elements in the list.
-        Useful when dealing with actual vaccines, eg: vaccine stocks
-        """
-        vaccines = set(self.round_level_vaccines_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
-
-    @property
-    def sub_activity_level_vaccines_list(self):
-        """List of vaccines from sub-activities scopes (excluding parent round scopes)
-        Combined type nOPV2&bOPV2 is treated as separate from its components nOPV2 and bOPV2
-        """
-        vaccines = set()
-        rnds = self.rounds.all().values("id")
-
-        subactivity_vaccines = SubActivityScope.objects.filter(
-            subactivity__round__id__in=Subquery(rnds),
-            group__org_units__isnull=False,
-            vaccine__isnull=False,
-        ).values_list("vaccine", flat=True)
-
-        vaccines.update(subactivity_vaccines)
-        return sorted(list(vaccines))
-
-    @property
-    def sub_activity_level_single_vaccines_list(self):
-        """Same as self.sub_activity_level_vaccines_list, but the vaccine type nOPV2&bOPV2 is split.
-        So a campaign with nOPV2 and nOPV2&bOPV2 in its scopes will only have 2 elements in the list.
-        Useful when dealing with actual vaccines, eg: vaccine stocks
-
-        """
-        vaccines = set(self.sub_activity_level_vaccines_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
-
-    @property
     def vaccines_extended_list(self):
         vaccines = set()
         vaccines.update(self.campaign_level_vaccines_list)
@@ -1075,58 +975,18 @@ class Campaign(SoftDeletableModel):
         return sorted(list(vaccines))
 
     @property
-    def vaccines_full_list(self):
-        vaccines = set()
-        vaccines.update(self.campaign_level_vaccines_list)
-        vaccines.update(self.round_level_vaccines_list)
-        vaccines.update(self.sub_activity_level_vaccines_list)
-        return sorted(list(vaccines))
-
-    @property
     def single_vaccines_extended_list(self):
-        """Same as self.vaccines_extended_list, but the vaccine type nOPV2&bOPV2 is split.
-        So a campaign with nOPV2 and nOPV2&bOPV2 in its scopes will only have 2 elements in the list.
-        Useful when dealing with actual vaccines, eg: vaccine stocks
-        """
-        vaccines = set(self.vaccines_extended_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
-
-    @property
-    def single_vaccines_full_list(self):
-        """Same as self.single_vaccines_full_list, but includes sub_activities"""
-        vaccines = set(self.vaccines_full_list)
-        return sorted(list(self.split_combined_vaccines(vaccines)))
-
-    # deprecated
-    # equivalent to vaccines_extended
-    # currently used in preparedness
-    @property
-    def vaccines(self):
-        return ", ".join(self.vaccines_extended_list)
+        """Same as self.vaccines_extended_list, with combinations split into their single vaccines.
+        Useful when dealing with actual vaccines, eg: vaccine stocks."""
+        return single_vaccine_values(self.vaccines_extended_list)
 
     @property
     def vaccines_extended(self):
         return ", ".join(self.vaccines_extended_list)
 
     @property
-    def vaccines_full(self):
-        return ", ".join(self.vaccines_full_list)
-
-    @property
     def single_vaccines_extended(self):
         return ", ".join(self.single_vaccines_extended_list)
-
-    @property
-    def single_vaccines_full(self):
-        return ", ".join(self.single_vaccines_full_list)
-
-    @staticmethod
-    def split_combined_vaccines(vaccines):
-        if VACCINES[3][0] in vaccines:
-            vaccines.remove(VACCINES[3][0])
-            vaccines.add(VACCINES[1][0])
-            vaccines.add(VACCINES[2][0])
-        return vaccines
 
     def update_geojson_field(self):
         "Update the geojson field on the campaign DOES NOT TRIGGER the save() you have to do it manually"
@@ -1244,6 +1104,9 @@ class SpreadSheetImport(models.Model):
     url = models.URLField()
     content = models.JSONField()
     spread_id = models.CharField(max_length=60, db_index=True)
+
+    def __str__(self) -> str:
+        return f"{self.spread_id} - {self.created_at:%Y-%m-%d %H:%M}"
 
     @staticmethod
     def create_for_url(spreadsheet_url: str):
@@ -1502,6 +1365,16 @@ class VaccineArrivalReport(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        indexes = [
+            models.Index(fields=["request_form", "arrival_report_date"]),  # Frequently queried together
+            models.Index(fields=["po_number"]),  # Unique field that's queried
+            models.Index(fields=["doses_received"]),  # Used in aggregations
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.request_form} - {self.arrival_report_date}"
+
     def save(self, *args, **kwargs):
         if self.doses_shipped is None:
             self.vials_shipped = None
@@ -1514,13 +1387,6 @@ class VaccineArrivalReport(models.Model):
             self.vials_received = math.ceil(self.doses_received / self.doses_per_vial)
 
         super().save(*args, **kwargs)
-
-    class Meta:
-        indexes = [
-            models.Index(fields=["request_form", "arrival_report_date"]),  # Frequently queried together
-            models.Index(fields=["po_number"]),  # Unique field that's queried
-            models.Index(fields=["doses_received"]),  # Used in aggregations
-        ]
 
 
 class VaccineStockQuerySet(models.QuerySet):
@@ -1546,7 +1412,6 @@ class VaccineStockQuerySet(models.QuerySet):
 
 
 class VaccineStock(models.Model):
-    objects = models.Manager.from_queryset(VaccineStockQuerySet)()
     MANAGEMENT_DAYS_OPEN = 7
     account = models.ForeignKey("iaso.account", on_delete=models.CASCADE, related_name="vaccine_stocks")
     country = models.ForeignKey(
@@ -1558,6 +1423,8 @@ class VaccineStock(models.Model):
         help_text="Unique (Country, Vaccine) pair",
     )
     vaccine = models.CharField(max_length=12, choices=VACCINES)
+
+    objects = models.Manager.from_queryset(VaccineStockQuerySet)()
 
     class Meta:
         unique_together = ("country", "vaccine")
@@ -1607,6 +1474,9 @@ class VaccineStockHistory(models.Model):
 
     class Meta:
         unique_together = ("round", "vaccine_stock")
+
+    def __str__(self) -> str:
+        return f"{self.vaccine_stock} - {self.round}"
 
 
 # Form A
@@ -1948,7 +1818,7 @@ class NotificationImport(ModelWithFile):
         try:
             df = pd.read_excel(file, keep_default_na=False)
         except Exception as err:
-            raise ValueError(f"Invalid Excel file {file}.")
+            raise ValueError(f"Invalid Excel file {file}.") from err
 
         # Normalize xlsx header's names.
         df.rename(columns=lambda name: name.upper().strip().replace(" ", "_"), inplace=True)
@@ -1985,7 +1855,7 @@ class NotificationImport(ModelWithFile):
             )
         )
 
-        for idx, row in df.iterrows():
+        for _idx, row in df.iterrows():
             # Remove columns not in expected column names.
             row_data_as_dict = {
                 k: v for k, v in row.to_dict().items() if k in list(self.EXPECTED_XLSX_COL_NAMES.keys())

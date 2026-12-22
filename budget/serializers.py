@@ -288,7 +288,7 @@ class BudgetProcessSerializer(DynamicFieldsModelSerializerBackwardCompatibleMixi
         workflow = get_workflow()
         try:
             node = workflow.get_node_by_key(budget_process.current_state_key)
-        except:
+        except Exception:
             return {
                 "key": budget_process.current_state_key,
                 "label": budget_process.current_state_key,
@@ -388,7 +388,7 @@ class BudgetProcessSerializer(DynamicFieldsModelSerializerBackwardCompatibleMixi
                     # if step.transition_key == "override"
                     # we need to access the actual step to get the to_node_key, as the one in the workflow is generic and not to be used
 
-                if to_node_key in node_dict.keys():
+                if to_node_key in node_dict:
                     # If this is in the category
                     node = node_dict[to_node_key]
                     for other_key in node.mark_nodes_as_completed:
@@ -483,12 +483,12 @@ class BudgetProcessSerializer(DynamicFieldsModelSerializerBackwardCompatibleMixi
                                 item["cancelled"] = True
 
         for index, section in enumerate(r):
-            mandatory_nodes = list(filter(lambda node: node.mandatory == True, workflow.categories[index].nodes))
-            mandatory_nodes_passed = list(filter(lambda x: x.get("mandatory") == True, section["items"]))
+            mandatory_nodes = list(filter(lambda node: bool(node.mandatory), workflow.categories[index].nodes))
+            mandatory_nodes_passed = list(filter(lambda x: bool(x.get("mandatory", False)), section["items"]))
             uncancelled_mandatory_nodes_passed = list(
                 filter(
                     lambda i: i.get("step_id", None) or i.get("skipped", False),
-                    list(filter(lambda i: i.get("cancelled", False) != True, mandatory_nodes_passed)),
+                    list(filter(lambda i: not bool(i.get("cancelled", False)), mandatory_nodes_passed)),
                 )
             )
 
@@ -614,25 +614,24 @@ class TransitionToSerializer(serializers.Serializer):
 
             with transaction.atomic():
                 field = transition.to_node + "_at_WFEDITABLE"
-                if model_field_exists(budget_process, field):
-                    # Write the value only if doesn't exist yet, this way we keep track of when a step was first submitted
-                    if not getattr(budget_process, field, None):
-                        setattr(budget_process, field, step.created_at)
-                        budget_process.status = transition.to_node
-                        # Custom checks for current workflow. Since we're checking the destination, we'll miss the data for the "concurrent steps".
-                        # eg: if we move from state "who_sent_budget" to "gpei_consolidated_budgets", we will miss "unicef_sent_budget" without this check
-                        # Needs to be updated when state key names change
-                        if transition.to_node == "gpei_consolidated_budgets":
-                            if budget_process.who_sent_budget_at_WFEDITABLE is None:
-                                budget_process.who_sent_budget_at_WFEDITABLE = step.created_at
-                            elif budget_process.unicef_sent_budget_at_WFEDITABLE is None:
-                                budget_process.unicef_sent_budget_at_WFEDITABLE = step.created_at
-                        if transition.to_node == "approved":
-                            if budget_process.approved_by_who_at_WFEDITABLE is None:
-                                budget_process.approved_by_who_at_WFEDITABLE = step.created_at
-                            elif budget_process.approved_by_unicef_at_WFEDITABLE is None:
-                                budget_process.approved_by_unicef_at_WFEDITABLE = step.created_at
-                        budget_process.save()
+                # Write the value only if doesn't exist yet, this way we keep track of when a step was first submitted
+                if model_field_exists(budget_process, field) and not getattr(budget_process, field, None):
+                    setattr(budget_process, field, step.created_at)
+                    budget_process.status = transition.to_node
+                    # Custom checks for current workflow. Since we're checking the destination, we'll miss the data for the "concurrent steps".
+                    # eg: if we move from state "who_sent_budget" to "gpei_consolidated_budgets", we will miss "unicef_sent_budget" without this check
+                    # Needs to be updated when state key names change
+                    if transition.to_node == "gpei_consolidated_budgets":
+                        if budget_process.who_sent_budget_at_WFEDITABLE is None:
+                            budget_process.who_sent_budget_at_WFEDITABLE = step.created_at
+                        elif budget_process.unicef_sent_budget_at_WFEDITABLE is None:
+                            budget_process.unicef_sent_budget_at_WFEDITABLE = step.created_at
+                    if transition.to_node == "approved":
+                        if budget_process.approved_by_who_at_WFEDITABLE is None:
+                            budget_process.approved_by_who_at_WFEDITABLE = step.created_at
+                        elif budget_process.approved_by_unicef_at_WFEDITABLE is None:
+                            budget_process.approved_by_unicef_at_WFEDITABLE = step.created_at
+                    budget_process.save()
 
         return step
 
@@ -706,9 +705,8 @@ class TransitionOverrideSerializer(serializers.Serializer):
                     campaign_fields_to_cancel = [node.key + "_at_WFEDITABLE" for node in nodes_to_cancel]
                     # Steps that come after the step we override are cancelled.
                     for field_to_cancel in campaign_fields_to_cancel:
-                        if model_field_exists(budget_process, field):
-                            if getattr(budget_process, field_to_cancel, None):
-                                setattr(budget_process, field_to_cancel, None)
+                        if model_field_exists(budget_process, field) and getattr(budget_process, field_to_cancel, None):
+                            setattr(budget_process, field_to_cancel, None)
                     budget_process.save()
 
         return step

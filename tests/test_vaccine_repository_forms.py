@@ -183,7 +183,7 @@ class VaccineRepositoryFormsAPITestCase(APITestCase, PolioTestCaseMixin):
         campaign2.country = self.zambia
         scope_group = m.Group.objects.create(name="campaign_scope", source_version=self.source_version_1)
         scope_group.org_units.set([district])  # FIXME: we should actually have children org units
-        scope = pm.CampaignScope.objects.create(campaign=campaign2, vaccine=pm.VACCINES[1][0], group=scope_group)
+        pm.CampaignScope.objects.create(campaign=campaign2, vaccine=pm.VACCINES[1][0], group=scope_group)
 
         vaccine_request_form_vaccine1 = pm.VaccineRequestForm.objects.create(
             campaign=campaign2,

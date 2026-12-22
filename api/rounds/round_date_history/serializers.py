@@ -6,8 +6,7 @@ from plugins.polio.api.rounds.reasons_for_delay.serializers import (
     ReasonForDelayFieldSerializer,
     ReasonForDelayForCampaignSerializer,
 )
-from plugins.polio.models import RoundDateHistoryEntry
-from plugins.polio.preparedness.spreadsheet_manager import *
+from plugins.polio.models.base import RoundDateHistoryEntry
 
 
 class RoundDateHistoryEntrySerializer(serializers.ModelSerializer):

@@ -1,3 +1,5 @@
+import contextlib
+
 from rest_framework import filters
 
 
@@ -12,10 +14,8 @@ class StockManagementCustomFilter(filters.BaseFilterBackend):
         if vaccine_type:
             queryset = queryset.filter(vaccine=vaccine_type)
         if country_blocks:
-            try:
+            with contextlib.suppress(Exception):
                 queryset = queryset.filter(country__groups__in=country_blocks.split(","))
-            except:
-                pass
 
         current_order = request.GET.get("order")
 

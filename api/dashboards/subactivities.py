@@ -3,7 +3,7 @@ from rest_framework import permissions, serializers
 
 from iaso.api.common import EtlModelViewset
 from iaso.api.serializers import OrgUnitSerializer
-from plugins.polio.models import OrgUnit
+from iaso.models import OrgUnit
 from plugins.polio.models.base import SubActivity, SubActivityScope
 
 

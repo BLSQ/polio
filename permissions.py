@@ -216,5 +216,8 @@ class PolioPermissionSupport(models.Model):
         default_permissions = []
         permissions = [perm.model_permission() for perm in permissions.values()]
 
+    def __str__(self) -> str:
+        return f"PolioPermissionSupport {self.pk}"
+
 
 permission_models = [PolioPermissionSupport]

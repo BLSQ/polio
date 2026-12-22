@@ -1,13 +1,8 @@
 from rest_framework import serializers
 
 from plugins.polio.api.preparedness.utils import preparedness_from_url
-from plugins.polio.models import (
-    Campaign,
-)
-from plugins.polio.preparedness.spreadsheet_manager import (
-    Campaign,
-    generate_spreadsheet_for_campaign,
-)
+from plugins.polio.models.base import Campaign
+from plugins.polio.preparedness.spreadsheet_manager import generate_spreadsheet_for_campaign
 
 
 class PreparednessPreviewSerializer(serializers.Serializer):

@@ -19,7 +19,7 @@ class RefreshPreparednessLaucherSerializer(serializers.Serializer):
         try:
             Campaign.objects.filter_for_user(user).get(obr_name=attrs["obr_name"])
         except Campaign.DoesNotExist:
-            raise serializers.ValidationError("Invalid campaign name")
+            raise serializers.ValidationError("Invalid campaign name") from None
         return validated_data
 
 

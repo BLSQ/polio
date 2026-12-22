@@ -51,17 +51,17 @@ class CampaignFiltersForDashboards(django_filters.rest_framework.FilterSet):
         return queryset.filter(campaign_types__slug__in=campaign_types_list)
 
     def filter_is_test(self, queryset: QuerySet, _, value: bool) -> QuerySet:
-        if value == False:
+        if not value:
             return queryset.filter(is_test=False)
         return queryset
 
     def filter_is_preventive(self, queryset: QuerySet, _, value: bool) -> QuerySet:
-        if value == False:
+        if not value:
             return queryset.filter(is_preventive=False)
         return queryset
 
     def filter_is_planned(self, queryset: QuerySet, _, value: bool) -> QuerySet:
-        if value == False:
+        if not value:
             return queryset.filter(is_planned=False)
         return queryset
 
@@ -71,6 +71,6 @@ class CampaignFiltersForDashboards(django_filters.rest_framework.FilterSet):
             on_hold=True,
         )
         queryset = queryset.annotate(has_round_on_hold=Exists(rounds_on_hold))
-        if value == False:
+        if not value:
             return queryset.filter(Q(on_hold=False) & Q(has_round_on_hold=False))
         return queryset

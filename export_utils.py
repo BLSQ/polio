@@ -7,6 +7,8 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.styles.borders import Border, Side
 
+from plugins.polio.vaccines.vaccines import BOPV, MOPV2, NOPV2, NOPV2_BOPV
+
 
 CALENDAR_COLUMNS_CELL_WIDTH = 25.75
 CALENDAR_FIRST_COLUMN_CELL_WIDTH = 35.00
@@ -61,7 +63,7 @@ def generate_xlsx_campaigns_calendar(filename: str, datas: Any) -> Workbook:
         cell_border(cell_country_format, False, True)
         # loop over rounds for each month
         for month in range(1, 13):
-            if str(month) in datas[row - 1]["rounds"].keys():
+            if str(month) in datas[row - 1]["rounds"]:
                 # assign rounds to each cell
                 for r in range(len(datas[row - 1]["rounds"][str(month)])):
                     cell_val = datas[row - 1]["rounds"][str(month)][r]
@@ -96,7 +98,7 @@ def get_max_rounds_count(rounds: Any) -> int:
             max (int): the max length for all rounds(in each month)
     """
     rounds_list = []
-    for key, round in rounds.items():
+    for round in rounds.values():
         rounds_list.append(len(round))
     return max(rounds_list)
 
@@ -145,10 +147,7 @@ def format_date(date: str, with_year: bool = False) -> str:
         date_format += " %Y"
     # There are some legacy campaigns which have rounds without started_at and ended_at date(None)
     # This check(if date is None) helps to avoid to format a None date
-    if date is None:
-        formatted_date = ""
-    else:
-        formatted_date = dt.date.fromisoformat(date).strftime(date_format)
+    formatted_date = "" if date is None else dt.date.fromisoformat(date).strftime(date_format)
     return formatted_date
 
 
@@ -161,8 +160,13 @@ def polio_vaccines(vaccine: str) -> Optional[str]:
         returns:
             None when the color vaccine doesn't exist or the matching color when the vaccine exists
     """
-    vaccine_color = {"nOPV2": "00b0f0", "mOPV2": "66ff66", "bOPV": "ffff00", "nOPV2 & bOPV": "b04ccf"}
-    if vaccine not in vaccine_color.keys():
+    vaccine_color = {
+        NOPV2.value: "00b0f0",
+        MOPV2.value: "66ff66",
+        BOPV.value: "ffff00",
+        NOPV2_BOPV.value: "b04ccf",
+    }
+    if vaccine not in vaccine_color:
         return None
 
     return vaccine_color[vaccine]

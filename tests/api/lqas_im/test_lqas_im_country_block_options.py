@@ -377,17 +377,11 @@ class PolioLqasImCountryBlockOptionsTestCase(LqasImOptionsTestCase):
         kirundo_group = Group.objects.create(name="subactivity 3 scope", source_version=self.source_version_1)
         kirundo_group.org_units.set([kirundo])
 
-        scope_subact_1 = SubActivityScope.objects.create(
-            group=vumbi_group, subactivity=sub_activity_1, vaccine=VACCINES[0][0]
-        )
+        SubActivityScope.objects.create(group=vumbi_group, subactivity=sub_activity_1, vaccine=VACCINES[0][0])
 
-        scope_subact_2 = SubActivityScope.objects.create(
-            group=busoni_group, subactivity=sub_activity_2, vaccine=VACCINES[0][0]
-        )
+        SubActivityScope.objects.create(group=busoni_group, subactivity=sub_activity_2, vaccine=VACCINES[0][0])
 
-        scope_subact_3 = SubActivityScope.objects.create(
-            group=kirundo_group, subactivity=sub_activity_3, vaccine=VACCINES[0][0]
-        )
+        SubActivityScope.objects.create(group=kirundo_group, subactivity=sub_activity_3, vaccine=VACCINES[0][0])
 
         self.eligible_country_block.org_units.add(burundi)
         self.eligible_country_block.save()

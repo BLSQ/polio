@@ -8,7 +8,6 @@ from iaso.test import APITestCase
 from plugins.polio.models import (
     Campaign,
 )
-from plugins.polio.preparedness.spreadsheet_manager import *
 from plugins.polio.tests.api.test import PolioTestCaseMixin
 
 

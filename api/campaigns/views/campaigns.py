@@ -46,7 +46,7 @@ from plugins.polio.api.preparedness.serializers import (
 from plugins.polio.api.preparedness.utils import get_current_preparedness
 from plugins.polio.budget.models import BudgetStep
 from plugins.polio.export_utils import generate_xlsx_campaigns_calendar, xlsx_file_name
-from plugins.polio.models import (
+from plugins.polio.models.base import (
     Campaign,
     CampaignScope,
     CampaignType,
@@ -54,9 +54,6 @@ from plugins.polio.models import (
     Round,
     RoundScope,
     SubActivityScope,
-)
-from plugins.polio.preparedness.spreadsheet_manager import (
-    Campaign,
 )
 
 
@@ -630,31 +627,26 @@ class CampaignViewSet(ModelViewSet):
         """
         data_row: list = []
         for round in rounds:
-            if round.campaign is not None:
-                if round.campaign.country is not None:
-                    campaign = round.campaign
-                    country = campaign.country
-                    if not any(d["country_id"] == country.id for d in data_row):
-                        row = {"country_id": country.id, "country_name": country.name}
+            if round.campaign is not None and round.campaign.country is not None:
+                campaign = round.campaign
+                country = campaign.country
+                if not any(d["country_id"] == country.id for d in data_row):
+                    row = {"country_id": country.id, "country_name": country.name}
+                    month = round.started_at.month
+                    row["rounds"] = {}
+                    row["rounds"][str(month)] = []
+                    row["rounds"][str(month)].append(self.get_round(round, campaign, country))
+                    data_row.append(row)
+                else:
+                    row = next(sub for sub in data_row if sub["country_id"] == country.id)
+                    row_index = data_row.index(row)
+                    if row is not None:
                         month = round.started_at.month
-                        row["rounds"] = {}
-                        row["rounds"][str(month)] = []
-                        row["rounds"][str(month)].append(self.get_round(round, campaign, country))
-                        data_row.append(row)
-                    else:
-                        row = [sub for sub in data_row if sub["country_id"] == country.id][0]
-                        row_index = data_row.index(row)
-                        if row is not None:
-                            month = round.started_at.month
-                            if str(month) in data_row[row_index]["rounds"]:
-                                data_row[row_index]["rounds"][str(month)].append(
-                                    self.get_round(round, campaign, country)
-                                )
-                            else:
-                                data_row[row_index]["rounds"][str(month)] = []
-                                data_row[row_index]["rounds"][str(month)].append(
-                                    self.get_round(round, campaign, country)
-                                )
+                        if str(month) in data_row[row_index]["rounds"]:
+                            data_row[row_index]["rounds"][str(month)].append(self.get_round(round, campaign, country))
+                        else:
+                            data_row[row_index]["rounds"][str(month)] = []
+                            data_row[row_index]["rounds"][str(month)].append(self.get_round(round, campaign, country))
         return data_row
 
     def get_round(self: "CampaignViewSet", round: Round, campaign: Campaign, country: OrgUnit) -> dict:
@@ -714,7 +706,7 @@ to ensure optimal coordination of activities. The information should be updated 
 For more follow up: contact RRT team.
 
 Timeline tracker Automated message
-    """
+    """  # noqa: RUF001
 
     @action(methods=["POST"], detail=True, serializer_class=serializers.Serializer)
     def send_notification_email(self, request, pk, **kwargs):
@@ -743,10 +735,10 @@ Timeline tracker Automated message
 
         try:
             cug = CountryUsersGroup.objects.get(country=country)
-        except CountryUsersGroup.DoesNotExist:
+        except CountryUsersGroup.DoesNotExist as e:
             raise serializers.ValidationError(
                 f"Country {country.name} is not configured, please go to Configuration page"
-            )
+            ) from e
         users = cug.users.all()
         emails = [user.email for user in users if user.email]
         if not emails:

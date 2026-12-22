@@ -21,7 +21,7 @@ class NotificationImportSerializer(serializers.ModelSerializer):
         try:
             NotificationImport.read_excel(file)
         except ValueError as e:
-            raise serializers.ValidationError(e)
+            raise serializers.ValidationError(e) from e
         return file
 
 

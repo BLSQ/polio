@@ -2,19 +2,16 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.mail import send_mail
 
-from hat import settings
 from iaso.api.common import (
     Custom403Exception,
 )
 from iaso.models import Team
-from plugins.polio.models import (
+from plugins.polio.models.base import (
     Campaign,
     Round,
 )
-from plugins.polio.preparedness.spreadsheet_manager import (
-    Campaign,
-)
 from plugins.polio.settings import NOPV2_VACCINE_TEAM_NAME
+from plugins.polio.vaccines.vaccines import NOPV2
 
 
 def send_missing_vaccine_authorization_for_campaign_email(obr_name, org_unit, account):
@@ -57,19 +54,24 @@ def check_total_doses_requested(vaccine_authorization, nOPV2_rounds, current_cam
 
         existing_nopv2_rounds = []
         for r in campaigns_rounds:
-            if "nOPV2" in r.vaccine_names:
+            if NOPV2.value in r.single_vaccine_list:
                 existing_nopv2_rounds.append(r)
 
         for r in existing_nopv2_rounds:
-            if r.started_at and r.doses_requested:
-                if vaccine_authorization.start_date <= r.started_at <= vaccine_authorization.expiration_date:
-                    total_doses_requested_for_campaigns += r.doses_requested
+            if (
+                r.started_at
+                and r.doses_requested
+                and vaccine_authorization.start_date <= r.started_at <= vaccine_authorization.expiration_date
+            ):
+                total_doses_requested_for_campaigns += r.doses_requested
 
         total_doses_requested = 0
         for c_round in nOPV2_rounds:
-            if c_round.doses_requested is not None:
-                if c_round.started_at >= vaccine_authorization.start_date <= vaccine_authorization.expiration_date:
-                    total_doses_requested += c_round.doses_requested
+            if (
+                c_round.doses_requested is not None
+                and c_round.started_at >= vaccine_authorization.start_date <= vaccine_authorization.expiration_date
+            ):
+                total_doses_requested += c_round.doses_requested
 
         if total_doses_requested + total_doses_requested_for_campaigns > vaccine_authorization.quantity:
             message = f"The total of doses requested {total_doses_requested} is superior to the autorized doses for this campaign {vaccine_authorization.quantity}."

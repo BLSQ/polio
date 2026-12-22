@@ -21,7 +21,7 @@ from gspread.utils import Dimension, a1_range_to_grid_range, rowcol_to_a1  # typ
 from rest_framework import exceptions
 
 from iaso.models import OrgUnit
-from plugins.polio.models import Campaign, CountryUsersGroup
+from plugins.polio.models.base import Campaign, CountryUsersGroup
 from plugins.polio.preparedness.client import get_client, get_google_config
 from plugins.polio.preparedness.parser import TEMPLATE_VERSION
 
@@ -30,6 +30,8 @@ logger = getLogger(__name__)
 
 # you need to create a polio.Config object with this key in the DB
 PREPAREDNESS_TEMPLATE_CONFIG_KEY = "preparedness_template_id"
+# required top-level key in the config above: ID of the Shared Drive folder where spreadsheets are created
+PREPAREDNESS_FOLDER_CONFIG_KEY = "folder_id"
 
 
 def get_config_for_country(config, country):
@@ -47,9 +49,16 @@ def create_spreadsheet(title: str, lang: str, config_for_country):
         # We allow it for future dev but display an error to avoid carelessly adding new language
         logger.error("Unsupported lang for preparedness template")
     template = config_for_country.get(lang.lower())
-    logger.info(f"Creating spreadsheet {title} from {template}")
+    # Service accounts created after April 2025 have no Drive storage quota: the copy must be created
+    # in a Shared Drive folder where the service account is a member (Content manager or Contributor).
+    folder_id = get_google_config(PREPAREDNESS_TEMPLATE_CONFIG_KEY).get(PREPAREDNESS_FOLDER_CONFIG_KEY)
+    if not folder_id:
+        message = f"Missing '{PREPAREDNESS_FOLDER_CONFIG_KEY}' value in Config '{PREPAREDNESS_TEMPLATE_CONFIG_KEY}'"
+        logger.error(message)
+        raise exceptions.ValidationError({PREPAREDNESS_FOLDER_CONFIG_KEY: message})
+    logger.info(f"Creating spreadsheet {title} from {template} in folder {folder_id}")
 
-    spreadsheet = client.copy(template, title)
+    spreadsheet = client.copy(template, title, folder_id=folder_id)
     logger.info(f"Created spreadsheet {spreadsheet.url}")
     spreadsheet.share(None, perm_type="anyone", role="writer", with_link=True)
     return spreadsheet
@@ -114,7 +123,7 @@ def setup_multilingual_sheets(config_for_country, campaign):
     alt_names = {}
     if alt_configs is not None:
         # Generate alt spreadsheets to copy from
-        for alt_lang in alt_configs.keys():
+        for alt_lang in alt_configs:
             alt_sheets[alt_lang] = create_spreadsheet(campaign.obr_name, alt_lang.upper(), config_for_country)
         for key, value in alt_configs.items():
             for config in value:
@@ -172,9 +181,8 @@ def copy_protected_range_to_sheet(template_protected_ranges, new_sheet):
         #  The original editors list from the template is keep otherwise the protection is listed but don't actually
         #  prevent edition. Seems a bug in Google Sheet, probably related to the fact that the new owner is a Service
         #  Account.
-        if new_protected_range.get("warningOnly"):
-            if "editors" in new_protected_range:
-                del new_protected_range["editors"]
+        if new_protected_range.get("warningOnly") and "editors" in new_protected_range:
+            del new_protected_range["editors"]
         new_protected_range["range"]["sheetId"] = new_sheet_id
         if "unprotectedRanges" in new_protected_range:
             for unprotected_range in new_protected_range["unprotectedRanges"]:
@@ -237,7 +245,7 @@ def generate_spreadsheet_for_campaign(campaign: Campaign, round_number: Optional
     regions = get_region_from_district(districts)
 
     current_index = 2
-    for index, region in enumerate(regions):
+    for region in regions:
         region_districts = districts.filter(parent=region)
         if region.id in alt_regions_list:
             imported_sheet = import_alt_worksheet(region, spreadsheet, alt_regions, alt_sheets, alt_names)

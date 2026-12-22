@@ -8,7 +8,8 @@ from django.utils import timezone
 
 from beanstalk_worker import task_decorator
 from plugins.polio.models import Round, VaccineStock, VaccineStockHistory
-from plugins.polio.models.base import VACCINES, VaccineStockCalculator
+from plugins.polio.models.base import VaccineStockCalculator
+from plugins.polio.vaccines.vaccines import scope_vaccines
 
 
 logger = logging.getLogger(__name__)
@@ -52,7 +53,7 @@ def archive_vaccine_stock_for_rounds(date=None, country=None, campaign=None, vac
     if campaign:
         rounds_qs = rounds_qs.filter(campaign__obr_name=campaign)
 
-    vaccines = [v[0] for v in VACCINES]
+    vaccines = [vaccine.value for vaccine in scope_vaccines()]
 
     if vaccine:
         vaccines = [vaccine]

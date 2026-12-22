@@ -13,7 +13,6 @@ from plugins.polio.models import (
     CampaignType,
 )
 from plugins.polio.models.base import ReasonForDelay
-from plugins.polio.preparedness.spreadsheet_manager import *
 from plugins.polio.tests.api.test import PolioTestCaseMixin
 
 

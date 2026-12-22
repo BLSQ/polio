@@ -33,10 +33,7 @@ class BudgetProcessViewSetTestCase(APITestCase):
         """
 
         def dictContains(actual_d, expected_d):
-            for k, v in expected_d.items():
-                if not actual_d[k] == v:
-                    return False
-            return True
+            return all(actual_d[k] == v for k, v in expected_d.items())
 
         for d in expected:
             self.assertTrue(

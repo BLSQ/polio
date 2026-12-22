@@ -10,16 +10,17 @@ def convert_date_from_gsheet(num_days: int) -> datetime.date:
     return _BASE_GSHEET_DATE + datetime.timedelta(num_days)
 
 
-def avg(l):
-    if not l:
+def avg(list_value):
+    if not list_value:
         return None
     # Don't sum up the filtered value but still count them for division
-    filtered = filter(lambda x: isinstance(x, (int, float)), l)
-    return sum(filtered) / len(l)
+    filtered = filter(lambda x: isinstance(x, (int, float)), list_value)
+    return sum(filtered) / len(list_value)
 
 
 def get_preparedness_score(data):
-    get_status_score = lambda region: region.get("status_score", 0.0)
+    def get_status_score(region):
+        return region.get("status_score", 0.0)
 
     national_score = data.get("national", {}).get("status_score", 0.0)
 

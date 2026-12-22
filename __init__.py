@@ -19,3 +19,4 @@ def load_tests(loader, _, pattern):
         return loader.discover(
             start_dir=dirname(abspath(__file__)), pattern=pattern or "test*.py", top_level_dir=settings.BASE_DIR
         )
+    return None

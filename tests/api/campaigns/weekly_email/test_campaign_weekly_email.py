@@ -10,8 +10,7 @@ from iaso import models as m
 from iaso.models import Account
 from iaso.permissions.core_permissions import CORE_FORMS_PERMISSION
 from iaso.test import APITestCase
-from plugins.polio.models import Campaign, CampaignScope, ReasonForDelay, Round
-from plugins.polio.preparedness.spreadsheet_manager import *
+from plugins.polio.models import Campaign, CampaignScope, CountryUsersGroup, ReasonForDelay, Round
 from plugins.polio.tasks.weekly_email import compute_values, send_notification_email
 
 

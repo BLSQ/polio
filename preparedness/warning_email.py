@@ -95,3 +95,4 @@ def send_warning_email(round_qs):
             recipient_list=emails,
         )
         return round_errors
+    return None
