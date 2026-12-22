@@ -2632,7 +2632,9 @@ class VaccineStockCalculator:
         if not presentation_config:
             return None
 
-        options = presentation_config.content[self.vaccine_stock.vaccine]
+        # .get(): an environment whose Config lacks the key must not 500. The
+        # lookup is normalized so fIPV is read as IPV — the Config has no fIPV key.
+        options = presentation_config.content.get(normalize_vaccine_for_supply_chain(self.vaccine_stock.vaccine))
         if not options:
             return None
         results = {}
