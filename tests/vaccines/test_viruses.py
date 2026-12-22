@@ -2,7 +2,7 @@ from dataclasses import FrozenInstanceError
 
 from django.test import SimpleTestCase
 
-from plugins.polio.vaccines.viruses import (
+from plugins.polio.models.vaccines.viruses import (
     ALL_VIRUSES,
     PV1,
     VIRUSES,

@@ -43,15 +43,15 @@ from iaso.utils.models.soft_deletable import (
     SoftDeletableModel,
 )
 from iaso.utils.virus_scan.model import ModelWithFile
+from plugins.polio.models.vaccines.utils import DOSES_PER_VIAL_CONFIG_SLUG, single_vaccine_values
+from plugins.polio.models.vaccines.vaccines import INDIVIDUAL_VACCINES, VACCINES
+from plugins.polio.models.vaccines.viruses import VIRUSES
 from plugins.polio.preparedness.display_utils import (
     format_campaign_obr_name,
     format_round_campaign_obr_name,
 )
 from plugins.polio.preparedness.parser import open_sheet_by_url
 from plugins.polio.preparedness.spread_cache import CachedSpread
-from plugins.polio.vaccines.utils import DOSES_PER_VIAL_CONFIG_SLUG, single_vaccine_values
-from plugins.polio.vaccines.vaccines import INDIVIDUAL_VACCINES, VACCINES
-from plugins.polio.vaccines.viruses import VIRUSES
 
 
 REGULAR = "regular"

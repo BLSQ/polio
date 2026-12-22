@@ -30,11 +30,11 @@ from plugins.polio.models.base import (
     Round,
     VaccineAuthorization,
 )
+from plugins.polio.models.vaccines.vaccines import NOPV2
 from plugins.polio.services.campaign import (
     delete_old_scopes_after_scope_level_switch,
     remove_out_of_scope_org_units_from_sub_activities,
 )
-from plugins.polio.vaccines.vaccines import NOPV2
 
 
 class CampaignSerializer(serializers.ModelSerializer):
