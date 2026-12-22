@@ -18,8 +18,12 @@ class BudgetDashboardAPITestCase(APITestCase, PolioTestCaseMixin):
             "Account", "Data source", "Project"
         )
         cls.user, cls.anon, cls.user_no_perms = cls.create_base_users(cls.account, [POLIO_BUDGET_PERMISSION])
-        cls.country_type = OrgUnitType.objects.create(name="COUNTRY", short_name="COUNTRY")
-        cls.district_type = OrgUnitType.objects.create(name="DISTRICT", short_name="DISTRICT")
+        cls.country_type = OrgUnitType.objects.create(
+            name="COUNTRY", short_name="COUNTRY", organization=cls.account.organization
+        )
+        cls.district_type = OrgUnitType.objects.create(
+            name="DISTRICT", short_name="DISTRICT", organization=cls.account.organization
+        )
         # Campaign type.
         cls.polio_type = CampaignType.objects.get(name=CampaignType.POLIO)
 

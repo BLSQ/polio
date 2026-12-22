@@ -42,9 +42,12 @@ class NotificationImportSerializerTestCase(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Data Source")
+        organization = m.Organization.objects.create(name="Account")
+        cls.data_source = m.DataSource.objects.create(name="Data Source", organization=organization)
         cls.source_version = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = m.Account.objects.create(name="Account", default_version=cls.source_version)
+        cls.account = m.Account.objects.create(
+            name="Account", default_version=cls.source_version, organization=organization
+        )
         cls.user = cls.create_user_with_profile(username="user", account=cls.account)
 
     def test_serialize_notification_import(self):
@@ -90,14 +93,17 @@ class NotificationSerializerTestCase(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Data Source")
+        organization = m.Organization.objects.create(name="Account")
+        cls.data_source = m.DataSource.objects.create(name="Data Source", organization=organization)
         cls.source_version = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = m.Account.objects.create(name="Account", default_version=cls.source_version)
+        cls.account = m.Account.objects.create(
+            name="Account", default_version=cls.source_version, organization=organization
+        )
         cls.user = cls.create_user_with_profile(username="user", account=cls.account)
 
         cls.country_angola = m.OrgUnit.objects.create(
             name="ANGOLA",
-            org_unit_type=m.OrgUnitType.objects.create(category="COUNTRY"),
+            org_unit_type=m.OrgUnitType.objects.create(category="COUNTRY", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["foo"],
             version=cls.source_version,
@@ -105,7 +111,7 @@ class NotificationSerializerTestCase(TestCase):
         region_huila = m.OrgUnit.objects.create(
             name="HUILA",
             parent=cls.country_angola,
-            org_unit_type=m.OrgUnitType.objects.create(category="REGION"),
+            org_unit_type=m.OrgUnitType.objects.create(category="REGION", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["foo", "bar"],
             version=cls.source_version,
@@ -113,7 +119,7 @@ class NotificationSerializerTestCase(TestCase):
         cls.district_cuvango = m.OrgUnit.objects.create(
             name="CUVANGO",
             parent=region_huila,
-            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT"),
+            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["foo", "bar", "baz"],
             version=cls.source_version,
@@ -230,16 +236,19 @@ class NotificationViewSetTestCase(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Data Source")
+        organization = m.Organization.objects.create(name="Account")
+        cls.data_source = m.DataSource.objects.create(name="Data Source", organization=organization)
         cls.source_version = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = m.Account.objects.create(name="Account", default_version=cls.source_version)
+        cls.account = m.Account.objects.create(
+            name="Account", default_version=cls.source_version, organization=organization
+        )
         cls.user = cls.create_user_with_profile(
             username="user", account=cls.account, permissions=[POLIO_NOTIFICATIONS_PERMISSION]
         )
 
         country_angola = m.OrgUnit.objects.create(
             name="ANGOLA",
-            org_unit_type=m.OrgUnitType.objects.create(category="COUNTRY"),
+            org_unit_type=m.OrgUnitType.objects.create(category="COUNTRY", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["foo"],
             version=cls.source_version,
@@ -247,7 +256,7 @@ class NotificationViewSetTestCase(APITestCase):
         region_huila = m.OrgUnit.objects.create(
             name="HUILA",
             parent=country_angola,
-            org_unit_type=m.OrgUnitType.objects.create(category="REGION"),
+            org_unit_type=m.OrgUnitType.objects.create(category="REGION", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["foo", "bar"],
             version=cls.source_version,
@@ -255,7 +264,7 @@ class NotificationViewSetTestCase(APITestCase):
         cls.district_cuvango = m.OrgUnit.objects.create(
             name="CUVANGO",
             parent=region_huila,
-            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT"),
+            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["foo", "bar", "baz"],
             version=cls.source_version,

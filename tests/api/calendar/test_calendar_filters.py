@@ -41,14 +41,18 @@ class CalendarFiltersAPITestCase(APITestCase, IasoTestCaseMixin, PolioTestCaseMi
             username="user", account=cls.account, permissions=[CORE_FORMS_PERMISSION]
         )
         cls.org_unit = m.OrgUnit.objects.create(
-            org_unit_type=m.OrgUnitType.objects.create(name="Org Unit Type A", short_name="Cnc"),
+            org_unit_type=m.OrgUnitType.objects.create(
+                name="Org Unit Type A", short_name="Cnc", organization=cls.account.organization
+            ),
             version=cls.source_version_1,
             name="Org Unit",
             validation_status=m.OrgUnit.VALIDATION_VALID,
             source_ref="PvtAI4RUMkr",
         )
         cls.child_org_unit = m.OrgUnit.objects.create(
-            org_unit_type=m.OrgUnitType.objects.create(name="Org Unit child type", short_name="Cnc"),
+            org_unit_type=m.OrgUnitType.objects.create(
+                name="Org Unit child type", short_name="Cnc", organization=cls.account.organization
+            ),
             version=cls.source_version_1,
             name="Child Org Unit",
             parent_id=cls.org_unit.id,
@@ -62,8 +66,12 @@ class CalendarFiltersAPITestCase(APITestCase, IasoTestCaseMixin, PolioTestCaseMi
             org_units=[cls.child_org_unit],
         )
 
-        cls.country_type = m.OrgUnitType.objects.create(name="COUNTRY", short_name="country", category="COUNTRY")
-        cls.district_type = m.OrgUnitType.objects.create(name="DISTRICT", short_name="district")
+        cls.country_type = m.OrgUnitType.objects.create(
+            name="COUNTRY", short_name="country", category="COUNTRY", organization=cls.account.organization
+        )
+        cls.district_type = m.OrgUnitType.objects.create(
+            name="DISTRICT", short_name="district", organization=cls.account.organization
+        )
 
         (
             cls.reference_campaign,

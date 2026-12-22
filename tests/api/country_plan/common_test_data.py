@@ -20,9 +20,12 @@ class CountryPlanAPIBase(APITestCase):
     @classmethod
     def setUpTestData(cls):
         # Main Account
-        cls.datasource_one = m.DataSource.objects.create(name="Datasource one")
+        organization = m.Organization.objects.create(name="Account1")
+        cls.datasource_one = m.DataSource.objects.create(name="Datasource one", organization=organization)
         cls.datasource_version_one = m.SourceVersion.objects.create(data_source=cls.datasource_one, number=1)
-        cls.account_one = m.Account.objects.create(name="Account1", default_version=cls.datasource_version_one)
+        cls.account_one = m.Account.objects.create(
+            name="Account1", default_version=cls.datasource_version_one, organization=organization
+        )
         cls.app_id = "com.app_id.app"
         cls.project = m.Project.objects.create(name="Project", account=cls.account_one, app_id=cls.app_id)
         cls.datasource_one.projects.set([cls.project])
@@ -63,7 +66,9 @@ class CountryPlanAPIBase(APITestCase):
         )
 
         # A second account for data isolation tests
-        cls.account_two = m.Account.objects.create(name="account2", default_version=cls.datasource_version_one)
+        cls.account_two = m.Account.objects.create(
+            name="account2", default_version=cls.datasource_version_one, organization=organization
+        )
         cls.user_with_account2 = cls.create_user_with_profile(
             username="user_with_account2",
             account=cls.account_two,
@@ -71,8 +76,10 @@ class CountryPlanAPIBase(APITestCase):
         )
 
         # Org Units
-        org_unit_type_country = m.OrgUnitType.objects.create(name="Country", category="COUNTRY")
-        org_unit_type_block = m.OrgUnitType.objects.create(name="Region", category="REGION")
+        org_unit_type_country = m.OrgUnitType.objects.create(
+            name="Country", category="COUNTRY", organization=organization
+        )
+        org_unit_type_block = m.OrgUnitType.objects.create(name="Region", category="REGION", organization=organization)
 
         cls.west = m.OrgUnit.objects.create(name="west", org_unit_type=org_unit_type_block)
         cls.east = m.OrgUnit.objects.create(name="east", org_unit_type=org_unit_type_country, parent=cls.west)

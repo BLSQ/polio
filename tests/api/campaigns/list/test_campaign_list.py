@@ -20,20 +20,27 @@ class CampaignListAPITestCase(APITestCase, PolioTestCaseMixin):
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Default source")
+        organization = m.Organization.objects.create(name="polio")
+        cls.data_source = m.DataSource.objects.create(name="Default source", organization=organization)
         cls.now = timezone.now()
         cls.source_version_1 = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = polio_account = Account.objects.create(name="polio", default_version=cls.source_version_1)
+        cls.account = polio_account = Account.objects.create(
+            name="polio", default_version=cls.source_version_1, organization=organization
+        )
         cls.other_account = m.Account.objects.create(name="Other account")
         cls.user = cls.create_user_with_profile(
             username="user", account=polio_account, permissions=[CORE_FORMS_PERMISSION]
         )
 
-        cls.country_type = m.OrgUnitType.objects.create(name="COUNTRY", short_name="country")
-        cls.district_type = m.OrgUnitType.objects.create(name="DISTRICT", short_name="district")
+        cls.country_type = m.OrgUnitType.objects.create(name="COUNTRY", short_name="country", organization=organization)
+        cls.district_type = m.OrgUnitType.objects.create(
+            name="DISTRICT", short_name="district", organization=organization
+        )
 
         cls.org_unit = m.OrgUnit.objects.create(
-            org_unit_type=m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc"),
+            org_unit_type=m.OrgUnitType.objects.create(
+                name="Jedi Council", short_name="Cnc", organization=organization
+            ),
             version=cls.source_version_1,
             name="Jedi Council A",
             validation_status=m.OrgUnit.VALIDATION_VALID,
@@ -41,7 +48,9 @@ class CampaignListAPITestCase(APITestCase, PolioTestCaseMixin):
         )
 
         cls.child_org_unit = m.OrgUnit.objects.create(
-            org_unit_type=m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc"),
+            org_unit_type=m.OrgUnitType.objects.create(
+                name="Jedi Council", short_name="Cnc", organization=organization
+            ),
             version=cls.source_version_1,
             name="Sub Jedi Council A",
             parent_id=cls.org_unit.id,
@@ -53,7 +62,9 @@ class CampaignListAPITestCase(APITestCase, PolioTestCaseMixin):
             cls.org_unit,
             cls.child_org_unit,
             m.OrgUnit.objects.create(
-                org_unit_type=m.OrgUnitType.objects.create(name="Jedi Council", short_name="Cnc"),
+                org_unit_type=m.OrgUnitType.objects.create(
+                    name="Jedi Council", short_name="Cnc", organization=organization
+                ),
                 version=cls.source_version_1,
                 name="Jedi Council B",
                 validation_status=m.OrgUnit.VALIDATION_VALID,

@@ -21,9 +21,12 @@ class PerformanceThresholdsAPIBase(APITestCase):
     @classmethod
     def setUpTestData(cls):
         # --- 1. Main Account ---
-        cls.datasource = m.DataSource.objects.create(name="Datasource")
+        organization = m.Organization.objects.create(name="account")
+        cls.datasource = m.DataSource.objects.create(name="Datasource", organization=organization)
         cls.datasource_version = m.SourceVersion.objects.create(data_source=cls.datasource, number=1)
-        cls.account = m.Account.objects.create(name="account", default_version=cls.datasource_version)
+        cls.account = m.Account.objects.create(
+            name="account", default_version=cls.datasource_version, organization=organization
+        )
         cls.app_id = "com.app_id.app"
         cls.project = m.Project.objects.create(name="Project", account=cls.account, app_id=cls.app_id)
         cls.datasource.projects.set([cls.project])
@@ -60,7 +63,9 @@ class PerformanceThresholdsAPIBase(APITestCase):
         cls.anon = AnonymousUser()
 
         # --- 3. Second Account - For access control tests ---
-        cls.other_account = m.Account.objects.create(name="Other account", default_version=cls.datasource_version)
+        cls.other_account = m.Account.objects.create(
+            name="Other account", default_version=cls.datasource_version, organization=organization
+        )
         cls.user_other_account = cls.create_user_with_profile(
             username="other account user",
             account=cls.other_account,

@@ -44,9 +44,12 @@ class BudgetProcessViewSetTestCase(APITestCase):
     @classmethod
     def setUpTestData(cls) -> None:
         # User.
-        cls.data_source = m.DataSource.objects.create(name="Data Source")
+        organization = m.Organization.objects.create(name="Account")
+        cls.data_source = m.DataSource.objects.create(name="Data Source", organization=organization)
         cls.source_version = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = m.Account.objects.create(name="Account", default_version=cls.source_version)
+        cls.account = m.Account.objects.create(
+            name="Account", default_version=cls.source_version, organization=organization
+        )
         cls.user = cls.create_user_with_profile(
             username="test",
             first_name="test",
@@ -885,9 +888,12 @@ class FilterBudgetProcessViewSetTestCase(APITestCase):
     @classmethod
     def setUpTestData(cls) -> None:
         # User.
-        cls.data_source = m.DataSource.objects.create(name="Data Source")
+        organization = m.Organization.objects.create(name="Account")
+        cls.data_source = m.DataSource.objects.create(name="Data Source", organization=organization)
         cls.source_version = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = m.Account.objects.create(name="Account", default_version=cls.source_version)
+        cls.account = m.Account.objects.create(
+            name="Account", default_version=cls.source_version, organization=organization
+        )
         cls.user = cls.create_user_with_profile(
             username="user", account=cls.account, permissions=[POLIO_BUDGET_PERMISSION]
         )
@@ -997,9 +1003,12 @@ class FilterBudgetStepViewSetTestCase(APITestCase):
     @classmethod
     def setUpTestData(cls) -> None:
         # User.
-        cls.data_source = m.DataSource.objects.create(name="Data Source")
+        organization = m.Organization.objects.create(name="Account")
+        cls.data_source = m.DataSource.objects.create(name="Data Source", organization=organization)
         cls.source_version = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = m.Account.objects.create(name="Account", default_version=cls.source_version)
+        cls.account = m.Account.objects.create(
+            name="Account", default_version=cls.source_version, organization=organization
+        )
         cls.user = cls.create_user_with_profile(
             username="user", account=cls.account, permissions=[POLIO_BUDGET_PERMISSION]
         )

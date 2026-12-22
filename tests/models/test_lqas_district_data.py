@@ -17,14 +17,18 @@ class LqasDistrictDataTestCase(TestCase):
         self.project = Project.objects.create(name="Test Project", account=self.account)
 
         # Create DataSource and SourceVersion
-        self.data_source = DataSource.objects.create(name="Test Data Source")
+        self.data_source = DataSource.objects.create(name="Test Data Source", organization=self.account.organization)
         self.data_source.projects.add(self.project)
         self.data_source.save()
         self.source_version = SourceVersion.objects.create(data_source=self.data_source, number=1)
 
         # Create OrgUnitType
-        self.country_type = OrgUnitType.objects.create(name="Country", depth=1, category="COUNTRY")
-        self.district_type = OrgUnitType.objects.create(name="District", depth=3, category="DISTRICT")
+        self.country_type = OrgUnitType.objects.create(
+            name="Country", depth=1, category="COUNTRY", organization=self.account.organization
+        )
+        self.district_type = OrgUnitType.objects.create(
+            name="District", depth=3, category="DISTRICT", organization=self.account.organization
+        )
 
         self.country = OrgUnit.objects.create(
             name="Test Country",

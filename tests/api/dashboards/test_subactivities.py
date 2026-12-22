@@ -18,8 +18,12 @@ class SubactivitiesAPITestCase(APITestCase, PolioTestCaseMixin):
             "Account", "Data source", "Project"
         )
         cls.user, cls.anon, cls.user_no_perms = cls.create_base_users(cls.account, [POLIO_PERMISSION])
-        cls.country_type = OrgUnitType.objects.create(name="COUNTRY", short_name="COUNTRY")
-        cls.district_type = OrgUnitType.objects.create(name="DISTRICT", short_name="DISTRICT")
+        cls.country_type = OrgUnitType.objects.create(
+            name="COUNTRY", short_name="COUNTRY", organization=cls.account.organization
+        )
+        cls.district_type = OrgUnitType.objects.create(
+            name="DISTRICT", short_name="DISTRICT", organization=cls.account.organization
+        )
         cls.campaign, cls.rnd1, cls.rnd2, cls.rnd3, cls.country, cls.district = cls.create_campaign(
             obr_name="Test Campaign",
             account=cls.account,

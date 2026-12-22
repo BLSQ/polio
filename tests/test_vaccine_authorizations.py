@@ -34,9 +34,12 @@ from plugins.polio.tasks.vaccine_authorizations_mail_alerts import (
 class VaccineAuthorizationDeprecatedAPITestCase(APITestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Default source")
+        organization = m.Organization.objects.create(name="polio")
+        cls.data_source = m.DataSource.objects.create(name="Default source", organization=organization)
         cls.source_version_1 = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = Account.objects.create(name="polio", default_version=cls.source_version_1)
+        cls.account = Account.objects.create(
+            name="polio", default_version=cls.source_version_1, organization=organization
+        )
         cls.user = cls.create_user_with_profile(
             username="vaccine_auth_user",
             account=cls.account,
@@ -68,15 +71,20 @@ class VaccineAuthorizationAPITestCase(APITestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Default source")
+        organization = m.Organization.objects.create(name="polio")
+        cls.data_source = m.DataSource.objects.create(name="Default source", organization=organization)
         cls.now = now()
 
         cls.source_version_1 = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = Account.objects.create(name="polio", default_version=cls.source_version_1)
+        cls.account = Account.objects.create(
+            name="polio", default_version=cls.source_version_1, organization=organization
+        )
         cls.default_project = m.Project.objects.create(name="Default project", app_id="default", account=cls.account)
         cls.data_source.projects.set([cls.default_project])
 
-        cls.account_2 = Account.objects.create(name="second_account", default_version=cls.source_version_1)
+        cls.account_2 = Account.objects.create(
+            name="second_account", default_version=cls.source_version_1, organization=organization
+        )
         cls.user_1 = cls.create_user_with_profile(
             username="user_1",
             account=cls.account,
@@ -129,7 +137,9 @@ class VaccineAuthorizationAPITestCase(APITestCase):
             name="nOPV2 vaccine authorization alerts", project=cls.project, manager=cls.user_1
         )
 
-        cls.org_unit_type_country = OrgUnitType.objects.create(name="COUNTRY", category="COUNTRY")
+        cls.org_unit_type_country = OrgUnitType.objects.create(
+            name="COUNTRY", category="COUNTRY", organization=organization
+        )
 
         cls.org_unit_type_country.projects.set([cls.project, cls.project_2])
         cls.org_unit_type_country.save()

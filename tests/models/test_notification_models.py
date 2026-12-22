@@ -35,9 +35,12 @@ class NotificationImportTestCase(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Data Source")
+        organization = m.Organization.objects.create(name="Account")
+        cls.data_source = m.DataSource.objects.create(name="Data Source", organization=organization)
         cls.source_version = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = m.Account.objects.create(name="Account", default_version=cls.source_version)
+        cls.account = m.Account.objects.create(
+            name="Account", default_version=cls.source_version, organization=organization
+        )
         cls.user = cls.create_user_with_profile(username="user", account=cls.account)
 
         cls.file_path = "plugins/polio/tests/fixtures/linelist_notification_test.xlsx"
@@ -51,7 +54,7 @@ class NotificationImportTestCase(TestCase):
         # Country.
         country_angola = m.OrgUnit.objects.create(
             name="ANGOLA",
-            org_unit_type=m.OrgUnitType.objects.create(category="COUNTRY"),
+            org_unit_type=m.OrgUnitType.objects.create(category="COUNTRY", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["foo"],
             version=cls.source_version,
@@ -60,7 +63,7 @@ class NotificationImportTestCase(TestCase):
         region_huila = m.OrgUnit.objects.create(
             name="HUILA",
             parent=country_angola,
-            org_unit_type=m.OrgUnitType.objects.create(category="REGION"),
+            org_unit_type=m.OrgUnitType.objects.create(category="REGION", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["foo", "bar"],
             version=cls.source_version,
@@ -68,7 +71,7 @@ class NotificationImportTestCase(TestCase):
         cls.district_cuvango = m.OrgUnit.objects.create(
             name="CUVANGO",
             parent=region_huila,
-            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT"),
+            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["foo", "bar", "baz"],
             version=cls.source_version,
@@ -77,7 +80,7 @@ class NotificationImportTestCase(TestCase):
         region_lunda_norte = m.OrgUnit.objects.create(
             name="LUNDA NORTE",
             parent=country_angola,
-            org_unit_type=m.OrgUnitType.objects.create(category="REGION"),
+            org_unit_type=m.OrgUnitType.objects.create(category="REGION", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["foo", "qux"],
             version=cls.source_version,
@@ -85,7 +88,7 @@ class NotificationImportTestCase(TestCase):
         cls.district_cambulo = m.OrgUnit.objects.create(
             name="CAMBULO",
             parent=region_lunda_norte,
-            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT"),
+            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["foo", "qux", "quux"],
             version=cls.source_version,
@@ -221,23 +224,24 @@ class NotificationImportTestCase(TestCase):
 class NotificationXlsxImporterTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):
+        organization = m.Organization.objects.create(name="Organization")
         cls.country = m.OrgUnit.objects.create(
             name="ANGOLA",
-            org_unit_type=m.OrgUnitType.objects.create(category="COUNTRY"),
+            org_unit_type=m.OrgUnitType.objects.create(category="COUNTRY", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["foo"],
         )
         cls.region = m.OrgUnit.objects.create(
             name="HUILA",
             parent=cls.country,
-            org_unit_type=m.OrgUnitType.objects.create(category="REGION"),
+            org_unit_type=m.OrgUnitType.objects.create(category="REGION", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["foo", "bar"],
         )
         cls.district = m.OrgUnit.objects.create(
             name="CUVANGO",
             parent=cls.region,
-            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT"),
+            org_unit_type=m.OrgUnitType.objects.create(category="DISTRICT", organization=organization),
             validation_status=m.OrgUnit.VALIDATION_VALID,
             path=["foo", "bar", "baz"],
         )

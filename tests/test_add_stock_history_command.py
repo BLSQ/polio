@@ -17,13 +17,20 @@ class AddStockHistoryCommandTestCase(TestCase, PolioTestCaseMixin):
 
     @classmethod
     def setUpTestData(cls):
-        cls.data_source = m.DataSource.objects.create(name="Default source")
+        organization = m.Organization.objects.create(name="polio")
+        cls.data_source = m.DataSource.objects.create(name="Default source", organization=organization)
         cls.source_version = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
-        cls.account = Account.objects.create(name="polio", default_version=cls.source_version)
+        cls.account = Account.objects.create(
+            name="polio", default_version=cls.source_version, organization=organization
+        )
         # `category="COUNTRY"` matters: Campaign.save() recomputes `country` from the COUNTRY-category
         # ancestor, and the command looks the stock up by country.
-        cls.country_type = m.OrgUnitType.objects.create(name="COUNTRY", short_name="country", category="COUNTRY")
-        cls.district_type = m.OrgUnitType.objects.create(name="DISTRICT", short_name="district")
+        cls.country_type = m.OrgUnitType.objects.create(
+            name="COUNTRY", short_name="country", category="COUNTRY", organization=organization
+        )
+        cls.district_type = m.OrgUnitType.objects.create(
+            name="DISTRICT", short_name="district", organization=organization
+        )
 
     def campaign_with_scope_and_stocks(self, obr_name, vaccine, stock_vaccines, vrf_vaccine):
         """A campaign scoped `vaccine`, a VRF on its first round, and one stock per stock vaccine."""

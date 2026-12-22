@@ -229,8 +229,12 @@ class PreparednessDashboardAPIBase(APITestCase, PolioTestCaseMixin):
             permissions=[POLIO_PERMISSION, POLIO_CONFIG_PERMISSION],
         )
 
-        cls.country_type = OrgUnitType.objects.create(name="COUNTRY", short_name="COUNTRY")
-        cls.district_type = OrgUnitType.objects.create(name="DISTRICT", short_name="DISTRICT")
+        cls.country_type = OrgUnitType.objects.create(
+            name="COUNTRY", short_name="COUNTRY", organization=cls.account.organization
+        )
+        cls.district_type = OrgUnitType.objects.create(
+            name="DISTRICT", short_name="DISTRICT", organization=cls.account.organization
+        )
 
         cls.campaign, cls.round_1, cls.round_2, cls.round_3, cls.country, cls.district = cls.create_campaign(
             obr_name="test-campaign",

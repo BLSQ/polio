@@ -15,12 +15,15 @@ from plugins.polio.models import Campaign, CampaignScope
 class PolioAPICampaignCsvTestCase(APITestCase):
     @classmethod
     def setUpTestData(cls) -> None:
-        cls.data_source = m.DataSource.objects.create(name="Default source")
+        organization = m.Organization.objects.create(name="Global Health Initiative")
+        cls.data_source = m.DataSource.objects.create(name="Default source", organization=organization)
         cls.source_version_1 = m.SourceVersion.objects.create(data_source=cls.data_source, number=1)
         cls.source_version_2 = m.SourceVersion.objects.create(data_source=cls.data_source, number=2)
         cls.star_wars = m.Account.objects.create(name="Star Wars")
-        cls.jedi_squad = m.OrgUnitType.objects.create(name="Jedi Squad", short_name="Jds")
-        cls.account = Account.objects.create(name="Global Health Initiative", default_version=cls.source_version_1)
+        cls.jedi_squad = m.OrgUnitType.objects.create(name="Jedi Squad", short_name="Jds", organization=organization)
+        cls.account = Account.objects.create(
+            name="Global Health Initiative", default_version=cls.source_version_1, organization=organization
+        )
         cls.yoda = cls.create_user_with_profile(
             username="yoda", account=cls.account, permissions=[CORE_FORMS_PERMISSION]
         )
