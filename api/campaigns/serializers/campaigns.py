@@ -113,23 +113,30 @@ class CampaignSerializer(serializers.ModelSerializer):
         exactly the campaigns that have one.
 
         Only newly submitted values are checked, so a campaign whose stored scopes predate the
-        matrix stays saveable without touching them.
+        matrix stays saveable without touching them. "Stored" is per level: a campaign scope is
+        compared with the stored campaign scopes, a round scope with the stored round scopes, so an
+        invalid value tolerated on a round can't be promoted to the campaign level (or back).
         """
         virus = data.get("virus", self.instance.virus if self.instance else None)
         allowed = allowed_vaccine_values(virus)
         if allowed is None:
             return
 
-        submitted = [scope.get("vaccine", "") for scope in data.get("scopes", [])]
-        for round_data in data.get("rounds", []):
-            submitted += [scope.get("vaccine", "") for scope in round_data.get("scopes", [])]
+        submitted_campaign = [scope.get("vaccine", "") for scope in data.get("scopes", [])]
+        submitted_rounds = [
+            scope.get("vaccine", "") for round_data in data.get("rounds", []) for scope in round_data.get("scopes", [])
+        ]
 
-        stored = set()
+        stored_campaign, stored_rounds = set(), set()
         if self.instance:
-            stored = set(self.instance.scopes.values_list("vaccine", flat=True))
-            stored |= set(RoundScope.objects.filter(round__campaign=self.instance).values_list("vaccine", flat=True))
+            stored_campaign = set(self.instance.scopes.values_list("vaccine", flat=True))
+            stored_rounds = set(
+                RoundScope.objects.filter(round__campaign=self.instance).values_list("vaccine", flat=True)
+            )
 
-        invalid = invalid_vaccines_for_virus(virus, [value for value in submitted if value not in stored])
+        new_values = [value for value in submitted_campaign if value not in stored_campaign]
+        new_values += [value for value in submitted_rounds if value not in stored_rounds]
+        invalid = invalid_vaccines_for_virus(virus, new_values)
         if invalid:
             raise serializers.ValidationError(
                 {
