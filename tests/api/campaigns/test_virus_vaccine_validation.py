@@ -180,9 +180,28 @@ class CampaignVirusVaccineValidationAPITestCase(APITestCase, PolioTestCaseMixin)
         self.assertEqual({"scopes": ["Vaccine(s) bOPV cannot be used for virus cVDPV2. Allowed: nOPV2."]}, received)
         self.assertEqual(["mOPV2"], list(campaign.scopes.values_list("vaccine", flat=True)))
 
-    def test_a_stored_round_scope_counts_as_stored(self):
-        """Stored values are read from the campaign's scopes *and* its rounds' scopes: a round
-        scope resubmitted at campaign level is not a new value."""
+    def test_a_legacy_round_scope_can_be_resubmitted(self):
+        """Same tolerance at round level: an invalid value already stored on a round is
+        resubmitted unchanged by the UI and must not block the save."""
+        campaign, round_1, district = self.create_campaign_with_district("ROUND_LEGACY", vaccine="nOPV2")
+        campaign.virus = "cVDPV2"
+        campaign.separate_scopes_per_round = True
+        campaign.save()
+        self.add_scope_to_round(round_1, [district], "bOPV", self.source_version)
+        payload = self.get_payload(campaign)
+
+        response = self.client.put(
+            f"/api/polio/campaigns/{campaign.id}/",
+            {**payload, "description": "an unrelated edit"},
+            format="json",
+        )
+
+        self.assertEqual(200, response.status_code, response.content)
+        self.assertEqual(["bOPV"], list(RoundScope.objects.filter(round=round_1).values_list("vaccine", flat=True)))
+
+    def test_a_stored_round_scope_cannot_be_promoted_to_campaign_level(self):
+        """Stored values are compared per level: an invalid value tolerated on a round is still a
+        new value when submitted as a campaign scope."""
         campaign, round_1, district = self.create_campaign_with_district("ROUND_STORED", vaccine="nOPV2")
         campaign.virus = "cVDPV2"
         campaign.separate_scopes_per_round = True
@@ -196,7 +215,32 @@ class CampaignVirusVaccineValidationAPITestCase(APITestCase, PolioTestCaseMixin)
             format="json",
         )
 
-        self.assertEqual(200, response.status_code, response.content)
+        received = self.assertJSONResponse(response, 400)
+        self.assertEqual({"scopes": ["Vaccine(s) bOPV cannot be used for virus cVDPV2. Allowed: nOPV2."]}, received)
+        self.assertEqual(0, CampaignScope.objects.filter(campaign=campaign, vaccine="bOPV").count())
+
+    def test_a_stored_campaign_scope_cannot_be_moved_down_to_a_round(self):
+        """The reverse direction: a legacy campaign-level value is new on a round."""
+        campaign, round_1, district = self.create_campaign_with_district("CAMPAIGN_STORED", vaccine="mOPV2")
+        campaign.virus = "cVDPV2"
+        campaign.save()
+        payload = self.get_payload(campaign)
+        rounds = [
+            {**round_data, "scopes": [{"vaccine": "mOPV2", "group": {"org_units": [district.id]}}]}
+            if round_data["id"] == round_1.id
+            else round_data
+            for round_data in payload["rounds"]
+        ]
+
+        response = self.client.put(
+            f"/api/polio/campaigns/{campaign.id}/",
+            {**payload, "separate_scopes_per_round": True, "scopes": [], "rounds": rounds},
+            format="json",
+        )
+
+        received = self.assertJSONResponse(response, 400)
+        self.assertEqual({"scopes": ["Vaccine(s) mOPV2 cannot be used for virus cVDPV2. Allowed: nOPV2."]}, received)
+        self.assertEqual(0, RoundScope.objects.filter(round__campaign=campaign, vaccine="mOPV2").count())
 
     def test_changing_the_virus_does_not_invalidate_the_stored_scopes(self):
         """Switching virus is an edit of its own; the scopes already there are not resubmitted as
