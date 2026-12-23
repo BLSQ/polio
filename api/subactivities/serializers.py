@@ -4,6 +4,7 @@ from rest_framework import serializers
 from iaso.models import Group
 from plugins.polio.api.shared_serializers import GroupSerializer
 from plugins.polio.models import Round, SubActivity, SubActivityScope
+from plugins.polio.vaccines.viruses import allowed_vaccine_values, invalid_vaccines_for_virus
 
 
 class SubActivityScopeSerializer(serializers.ModelSerializer):
@@ -37,6 +38,64 @@ class SubActivityCreateUpdateSerializer(serializers.ModelSerializer):
             "im_ended_at",
             "im_started_at",
         ]
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        self.validate_scope_vaccines_against_virus(data)
+        return data
+
+    def validate_scope_vaccines_against_virus(self, data):
+        """Same matrix check as `CampaignSerializer`, against the campaign's virus.
+
+        The round is resolved scoped to the requesting account and to live campaigns: an
+        unscoped lookup would answer with another account's virus and allowed-vaccine list. When
+        no round matches, this check stays silent and `create()` raises its own error — the
+        permission and existence errors belong there, not here.
+        """
+        the_round = self.round_for_validation(data)
+        if the_round is None or not the_round.campaign:
+            return
+
+        virus = the_round.campaign.virus
+        allowed = allowed_vaccine_values(virus)
+        if allowed is None:
+            return
+
+        submitted = [scope.get("vaccine", "") for scope in data.get("scopes", [])]
+        stored = set(self.instance.scopes.values_list("vaccine", flat=True)) if self.instance else set()
+
+        invalid = invalid_vaccines_for_virus(virus, [value for value in submitted if value not in stored])
+        if invalid:
+            raise serializers.ValidationError(
+                {
+                    "scopes": (
+                        f"Vaccine(s) {', '.join(invalid)} cannot be used for virus {virus}. "
+                        f"Allowed: {', '.join(allowed)}."
+                    )
+                }
+            )
+
+    def round_for_validation(self, data):
+        if self.instance:
+            return self.instance.round
+
+        round_number = data.get("round_number")
+        campaign = data.get("campaign")
+        if round_number is None or campaign is None:
+            return None
+
+        request = self.context.get("request")
+        profile = getattr(getattr(request, "user", None), "iaso_profile", None)
+        if profile is None:
+            # No account to scope by: `create()` raises for this case, and it owns that error.
+            return None
+
+        return Round.objects.filter(
+            campaign__obr_name=campaign,
+            number=round_number,
+            campaign__account=profile.account,
+            campaign__deleted_at__isnull=True,
+        ).first()
 
     def create(self, validated_data):
         round_number = validated_data.pop("round_number", None)
